@@ -1,0 +1,195 @@
+package com.marketplace.view;
+
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+
+import com.marketplace.controller.TransactionController;
+import com.marketplace.exception.InsufficientPointsException;
+import com.marketplace.exception.InvalidInputException;
+import com.marketplace.model.MarketplaceItem;
+import com.marketplace.model.Transaction;
+import com.marketplace.model.User;
+
+// VIEW: the checkout window. Shows the price breakdown, lets the buyer
+// type how many points to redeem, recalculates LIVE while typing,
+// and confirms the purchase. Also exports the PDF receipt.
+public class CheckoutFrame extends JFrame implements ActionListener {
+
+    private User buyer;
+    private MarketplaceItem item;    // PARENT type reference (polymorphism)
+
+    private JLabel originalPriceLabel;
+    private JLabel balanceLabel;     // shows the buyer's current points
+    private JTextField pointsField;  // how many points to redeem
+    private JLabel discountLabel;    // live-updated discount
+    private JLabel finalPriceLabel;  // live-updated final price
+    private JLabel earnLabel;        // live-updated points to be earned
+    private JButton confirmButton;
+    private JButton exportButton;    // PDF receipt (enabled after purchase)
+    private Transaction lastTransaction; // saved purchase for the receipt
+
+    private TransactionController transactionController;
+
+    public CheckoutFrame(User buyer, MarketplaceItem item) {
+        this.buyer = buyer;
+        this.item = item;
+        this.transactionController = new TransactionController();
+        this.lastTransaction = null;
+
+        setTitle("Checkout - " + item.getTitle());
+        setSize(420, 340);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setLocationRelativeTo(null);
+
+        // ---------- TOP: item info ----------
+        JPanel infoPanel = new JPanel(new GridLayout(4, 1, 5, 5));
+        infoPanel.add(new JLabel("Item: " + item.getTitle() + " (" + item.getCategory()
+                + ", " + item.getItemCondition() + ")"));
+        originalPriceLabel = new JLabel("Original Price: RM"
+                + String.format("%.2f", item.getPrice()));
+        infoPanel.add(originalPriceLabel);
+        balanceLabel = new JLabel("Your Points Balance: " + buyer.getPointsBalance());
+        infoPanel.add(balanceLabel);
+        infoPanel.add(new JLabel("(This item gives " + item.calculateRewardPoints()
+                + " reward points)"));
+        add(infoPanel, BorderLayout.NORTH);
+
+        // ---------- CENTER: redeem input + live calculation ----------
+        JPanel centerPanel = new JPanel(new GridLayout(4, 2, 5, 5));
+        centerPanel.add(new JLabel("Points to redeem:"));
+        pointsField = new JTextField("0");
+        pointsField.addActionListener(this); // recalculates on Enter too
+        centerPanel.add(pointsField);
+
+        discountLabel = new JLabel("Discount: RM0.00");
+        centerPanel.add(discountLabel);
+
+        finalPriceLabel = new JLabel("Final Price: RM"
+                + String.format("%.2f", item.getPrice()));
+        centerPanel.add(finalPriceLabel);
+
+        earnLabel = new JLabel("Points you will earn: "
+                + item.calculateRewardPoints());
+        centerPanel.add(earnLabel);
+
+        centerPanel.add(new JLabel("")); // empty spacer cell
+        centerPanel.add(new JLabel("")); // empty spacer cell
+        add(centerPanel, BorderLayout.CENTER);
+
+        // ---------- BOTTOM: buttons ----------
+        JPanel buttonPanel = new JPanel(new FlowLayout());
+        confirmButton = new JButton("Confirm Purchase");
+        exportButton = new JButton("Export PDF Receipt");
+        exportButton.setEnabled(false); // can only export AFTER a purchase
+        confirmButton.addActionListener(this);
+        exportButton.addActionListener(this);
+        buttonPanel.add(confirmButton);
+        buttonPanel.add(exportButton);
+        add(buttonPanel, BorderLayout.SOUTH);
+    }
+
+    // Button + Enter-key actions
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        if (e.getSource() == confirmButton) {
+            doConfirmPurchase();
+        } else if (e.getSource() == exportButton) {
+            doExportReceipt();
+        } else if (e.getSource() == pointsField) {
+            updateLiveCalculation();
+        }
+    }
+
+    // LIVE CALCULATION: runs every time the points text changes or Enter is pressed.
+    // Calls the same formula in TransactionController so the preview always
+    // matches what confirmPurchase() will actually charge.
+    private void updateLiveCalculation() {
+        try {
+            int pointsRedeemed = Integer.parseInt(pointsField.getText().trim());
+
+            // Controller returns { discountAmount, finalPrice }
+            double[] result = transactionController.previewCheckout(item.getPrice(), pointsRedeemed);
+
+            discountLabel.setText("Discount: RM" + String.format("%.2f", result[0]));
+            finalPriceLabel.setText("Final Price: RM" + String.format("%.2f", result[1]));
+        } catch (NumberFormatException ex) {
+            // Not a number yet: ignore silently, labels keep the last valid values
+        } catch (InvalidInputException ex) {
+            discountLabel.setText("Discount: -");
+            finalPriceLabel.setText("Final Price: -");
+        } catch (InsufficientPointsException ex) {
+            // previewCheckout never throws this, kept for safety
+            discountLabel.setText("Discount: -");
+            finalPriceLabel.setText("Final Price: -");
+        }
+    }
+
+    // CONFIRM PURCHASE button: runs the full purchase flow
+    private void doConfirmPurchase() {
+        int pointsRedeemed = 0;
+        try {
+            pointsRedeemed = Integer.parseInt(pointsField.getText().trim());
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Points to redeem must be a whole number, for example 50.",
+                    "Invalid Input", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        try {
+            // Controller: validates, calculates, saves transaction, updates points
+            Transaction transaction = transactionController.confirmPurchase(buyer, item, pointsRedeemed);
+            lastTransaction = transaction;
+
+            // Show the interface method displaySummary() in the success pop-up
+            JOptionPane.showMessageDialog(this,
+                    "Purchase successful!\n" + transaction.displaySummary(),
+                    "Success", JOptionPane.INFORMATION_MESSAGE);
+
+            balanceLabel.setText("Your Points Balance: " + buyer.getPointsBalance());
+            confirmButton.setEnabled(false);        // prevent buying twice
+            exportButton.setEnabled(true);          // receipt can be exported now
+            earnLabel.setText("Points you will earn: " + transaction.getPointsEarned()
+                    + " (earned!)");
+        } catch (InsufficientPointsException ex) {
+            // Custom exception caught cleanly with a pop-up
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Not Enough Points", JOptionPane.WARNING_MESSAGE);
+        } catch (InvalidInputException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Invalid Input", JOptionPane.WARNING_MESSAGE);
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // EXPORT PDF button: writes receipt_<tx_id>.pdf using OpenPDF
+    private void doExportReceipt() {
+        if (lastTransaction == null) {
+            JOptionPane.showMessageDialog(this, "Please confirm the purchase first.",
+                    "No Purchase Yet", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String fileName = transactionController.exportReceipt(lastTransaction, buyer.getName());
+
+        if (fileName != null) {
+            JOptionPane.showMessageDialog(this,
+                    "Receipt saved as " + fileName + " (in the project folder).",
+                    "PDF Exported", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            JOptionPane.showMessageDialog(this, "Could not create the PDF file.",
+                    "Export Failed", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+}

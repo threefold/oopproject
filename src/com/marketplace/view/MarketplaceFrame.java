@@ -1,0 +1,418 @@
+package com.marketplace.view;
+
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.table.DefaultTableModel;
+
+import com.marketplace.controller.AuthController;
+import com.marketplace.controller.ItemController;
+import com.marketplace.controller.TransactionController;
+import com.marketplace.exception.InvalidInputException;
+import com.marketplace.model.MarketplaceItem;
+import com.marketplace.model.User;
+import java.util.ArrayList;
+
+// VIEW: the main marketplace window with two tabs:
+// Tab 1 "Marketplace" = search + buy, Tab 2 "My Listings" = add/update/delete.
+public class MarketplaceFrame extends JFrame implements ActionListener {
+
+    private User loginUser;   // the logged-in user (kept up to date)
+
+    // ---------- controllers ----------
+    private ItemController itemController;
+    private TransactionController transactionController;
+    private AuthController authController;
+
+    // ---------- Marketplace tab components ----------
+    private JTextField searchField;
+    private JComboBox<String> categoryCombo;
+    private JButton searchButton;
+    private JButton buyButton;
+    private JButton profileButton;
+    private JButton refreshButton;
+    private JTable marketTable;
+    private DefaultTableModel marketTableModel;
+
+    // ---------- My Listings tab components ----------
+    private JTable myListingsTable;
+    private DefaultTableModel myListingsTableModel;
+    private JTextField titleField;
+    private JComboBox<String> categoryFormCombo;
+    private JComboBox<String> conditionCombo;
+    private JTextField priceField;
+    private JButton addButton;
+    private JButton updateButton;
+    private JButton deleteButton;   // soft delete
+    private JButton clearButton;
+
+    public MarketplaceFrame(User user) {
+        this.loginUser = user;
+        this.itemController = new ItemController();
+        this.transactionController = new TransactionController();
+        this.authController = new AuthController();
+
+        setTitle("Pre-Loved Marketplace - Welcome " + user.getName());
+        setSize(750, 520);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+
+        // ---------- TOP: welcome bar ----------
+        JPanel topPanel = new JPanel(new FlowLayout());
+        topPanel.add(new JLabel("Logged in: " + user.displaySummary()));
+        profileButton = new JButton("My Profile");
+        profileButton.addActionListener(this);
+        topPanel.add(profileButton);
+        add(topPanel, BorderLayout.NORTH);
+
+        // ---------- CENTER: the two tab panels ----------
+        javax.swing.JTabbedPane tabbedPane = new javax.swing.JTabbedPane();
+        tabbedPane.addTab("Marketplace", buildMarketplacePanel());
+        tabbedPane.addTab("My Listings", buildMyListingsPanel());
+        add(tabbedPane, BorderLayout.CENTER);
+
+        // Load data into both tables on startup
+        refreshMarketTable();
+        refreshMyListingsTable();
+    }
+
+    // Builds the "Marketplace" tab: search bar + JTable + buy button
+    private JPanel buildMarketplacePanel() {
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+        // Search row: keyword + category combo + Search button
+        JPanel searchPanel = new JPanel(new FlowLayout());
+        searchPanel.add(new JLabel("Search:"));
+        searchField = new JTextField(15);
+        searchPanel.add(searchField);
+
+        String[] filterCategories = { "All Categories", "Electronics", "Clothing", "Books" };
+        categoryCombo = new JComboBox<String>(filterCategories);
+        searchPanel.add(categoryCombo);
+
+        searchButton = new JButton("Search");
+        searchButton.addActionListener(this);
+        searchPanel.add(searchButton);
+        panel.add(searchPanel, BorderLayout.NORTH);
+
+        // Item table: active (is_deleted = 0) and available items only
+        String[] columns = { "ID", "Title", "Category", "Condition", "Price (RM)", "Reward Points" };
+        marketTableModel = new DefaultTableModel(columns, 0) {
+            // Cells are read-only in the marketplace view
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        marketTable = new JTable(marketTableModel);
+        panel.add(new JScrollPane(marketTable), BorderLayout.CENTER);
+
+        // Bottom: Buy button
+        JPanel bottomPanel = new JPanel(new FlowLayout());
+        buyButton = new JButton("Buy Selected Item");
+        buyButton.addActionListener(this);
+        bottomPanel.add(buyButton);
+        panel.add(bottomPanel, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    // Builds the "My Listings" tab: form (GridLayout) + my items table
+    private JPanel buildMyListingsPanel() {
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+        // ---------- top: input form ----------
+        JPanel formPanel = new JPanel(new GridLayout(4, 2, 5, 5));
+        formPanel.add(new JLabel("Title:"));
+        titleField = new JTextField();
+        formPanel.add(titleField);
+
+        formPanel.add(new JLabel("Category:"));
+        categoryFormCombo = new JComboBox<String>(ItemController.CATEGORIES);
+        formPanel.add(categoryFormCombo);
+
+        formPanel.add(new JLabel("Condition:"));
+        conditionCombo = new JComboBox<String>(ItemController.CONDITIONS);
+        formPanel.add(conditionCombo);
+
+        formPanel.add(new JLabel("Price (RM):"));
+        priceField = new JTextField();
+        formPanel.add(priceField);
+        panel.add(formPanel, BorderLayout.NORTH);
+
+        // ---------- middle: my items table ----------
+        String[] columns = { "ID", "Title", "Category", "Condition", "Price (RM)", "Status" };
+        myListingsTableModel = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        myListingsTable = new JTable(myListingsTableModel);
+        panel.add(new JScrollPane(myListingsTable), BorderLayout.CENTER);
+
+        // ---------- bottom: action buttons ----------
+        JPanel bottomPanel = new JPanel(new FlowLayout());
+        addButton = new JButton("Add Listing");
+        updateButton = new JButton("Update Selected");
+        deleteButton = new JButton("Soft Delete Selected");
+        clearButton = new JButton("Clear Form");
+        addButton.addActionListener(this);
+        updateButton.addActionListener(this);
+        deleteButton.addActionListener(this);
+        clearButton.addActionListener(this);
+        bottomPanel.add(addButton);
+        bottomPanel.add(updateButton);
+        bottomPanel.add(deleteButton);
+        bottomPanel.add(clearButton);
+        panel.add(bottomPanel, BorderLayout.SOUTH);
+
+        // Double-click a row to load it into the form for updating
+        myListingsTable.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    loadSelectedIntoForm();
+                }
+            }
+        });
+
+        return panel;
+    }
+
+    // Button actions for ALL buttons in this frame
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        if (e.getSource() == searchButton) {
+            refreshMarketTable();
+        } else if (e.getSource() == buyButton) {
+            doBuy();
+        } else if (e.getSource() == profileButton) {
+            // Open the profile window (user object may have new points)
+            User fresh = authController.findUserById(loginUser.getUserId());
+            if (fresh != null) {
+                loginUser = fresh;
+            }
+            new ProfileFrame(loginUser).setVisible(true);
+        } else if (e.getSource() == addButton) {
+            doAddListing();
+        } else if (e.getSource() == updateButton) {
+            doUpdateListing();
+        } else if (e.getSource() == deleteButton) {
+            doSoftDeleteListing();
+        } else if (e.getSource() == clearButton) {
+            clearForm();
+        }
+    }
+
+    // ---------- MARKETPLACE ACTIONS ----------
+
+    // Fills the marketplace table using the current keyword + category filter.
+    // All rows come from searchItems() which already hides is_deleted = 1.
+    private void refreshMarketTable() {
+        marketTableModel.setRowCount(0); // clear old rows
+
+        String keyword = searchField.getText();
+        String category = (String) categoryCombo.getSelectedItem();
+
+        // polymorphism: ArrayList of the PARENT type MarketplaceItem
+        ArrayList<MarketplaceItem> itemList = itemController.searchItems(keyword, category);
+
+        // loop + fill the JTable rows
+        for (int i = 0; i < itemList.size(); i++) {
+            MarketplaceItem item = itemList.get(i);
+            Object[] row = { item.getItemId(), item.getTitle(), item.getCategory(),
+                    item.getItemCondition(), String.format("%.2f", item.getPrice()),
+                    item.calculateRewardPoints() };
+            marketTableModel.addRow(row);
+        }
+    }
+
+    // BUY button: open the checkout window for the selected row
+    private void doBuy() {
+        int selectedRow = marketTable.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Please select an item to buy first.",
+                    "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int itemId = (int) marketTableModel.getValueAt(selectedRow, 0);
+
+        // Reload the item from the database (fresh price and status)
+        MarketplaceItem item = itemController.getItem(itemId);
+        if (item == null || !item.getStatus().equals("available")) {
+            JOptionPane.showMessageDialog(this, "This item is no longer available.",
+                    "Item Unavailable", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        // Open checkout; pass a refreshed copy of the login user (points may have changed)
+        User fresh = authController.findUserById(loginUser.getUserId());
+        if (fresh != null) {
+            loginUser = fresh;
+        }
+        new CheckoutFrame(loginUser, item).setVisible(true);
+        refreshMarketTable(); // hide the sold item right away
+    }
+
+    // ---------- MY LISTINGS ACTIONS ----------
+
+    // ADD LISTING button: validate + insert a new item row
+    private void doAddListing() {
+        try {
+            String title = titleField.getText();
+            String category = (String) categoryFormCombo.getSelectedItem();
+            String condition = (String) conditionCombo.getSelectedItem();
+            String priceText = priceField.getText();
+
+            // Controller validates input and does the INSERT
+            boolean success = itemController.addItem(loginUser.getUserId(), title,
+                    category, condition, priceText);
+
+            if (success) {
+                JOptionPane.showMessageDialog(this, "Listing added successfully!",
+                        "Success", JOptionPane.INFORMATION_MESSAGE);
+                clearForm();
+                refreshMyListingsTable();
+                refreshMarketTable();
+            } else {
+                JOptionPane.showMessageDialog(this, "Add listing failed.",
+                        "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (InvalidInputException ex) {
+            // Custom exception caught cleanly with a pop-up
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Invalid Input", JOptionPane.WARNING_MESSAGE);
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // UPDATE LISTING button: needs a selected row in the table first
+    private void doUpdateListing() {
+        int selectedRow = myListingsTable.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this,
+                    "Please select an item in the table (or double-click it to load the form).",
+                    "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        try {
+            int itemId = (int) myListingsTableModel.getValueAt(selectedRow, 0);
+            String title = titleField.getText();
+            String category = (String) categoryFormCombo.getSelectedItem();
+            String condition = (String) conditionCombo.getSelectedItem();
+            String priceText = priceField.getText();
+
+            // Controller validates input and does the UPDATE
+            boolean success = itemController.updateItem(itemId, title, category,
+                    condition, priceText);
+
+            if (success) {
+                JOptionPane.showMessageDialog(this, "Listing updated successfully!",
+                        "Success", JOptionPane.INFORMATION_MESSAGE);
+                clearForm();
+                refreshMyListingsTable();
+                refreshMarketTable();
+            } else {
+                JOptionPane.showMessageDialog(this, "Update listing failed.",
+                        "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (InvalidInputException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Invalid Input", JOptionPane.WARNING_MESSAGE);
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // SOFT DELETE button: sets is_deleted = 1 (row is never removed)
+    private void doSoftDeleteListing() {
+        int selectedRow = myListingsTable.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Please select an item to delete first.",
+                    "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int itemId = (int) myListingsTableModel.getValueAt(selectedRow, 0);
+
+        // Confirm before soft deleting
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Soft delete this listing? It will be hidden, not removed from the database.",
+                "Confirm Soft Delete", JOptionPane.YES_NO_OPTION);
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        // Controller does: UPDATE items SET is_deleted = 1
+        boolean success = itemController.softDeleteItem(itemId);
+        if (success) {
+            JOptionPane.showMessageDialog(this,
+                    "Listing soft-deleted (is_deleted = 1 in the database).",
+                    "Success", JOptionPane.INFORMATION_MESSAGE);
+            refreshMyListingsTable();
+            refreshMarketTable();
+        } else {
+            JOptionPane.showMessageDialog(this, "Soft delete failed.",
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // Double-click row loads its values into the update form
+    private void loadSelectedIntoForm() {
+        int selectedRow = myListingsTable.getSelectedRow();
+        if (selectedRow == -1) {
+            return;
+        }
+
+        String title = (String) myListingsTableModel.getValueAt(selectedRow, 1);
+        String category = (String) myListingsTableModel.getValueAt(selectedRow, 2);
+        String condition = (String) myListingsTableModel.getValueAt(selectedRow, 3);
+        String price = (String) myListingsTableModel.getValueAt(selectedRow, 4);
+
+        titleField.setText(title);
+        categoryFormCombo.setSelectedItem(category);
+        conditionCombo.setSelectedItem(condition);
+        priceField.setText(price);
+    }
+
+    // Clears the listing form
+    private void clearForm() {
+        titleField.setText("");
+        priceField.setText("");
+        categoryFormCombo.setSelectedIndex(0);
+        conditionCombo.setSelectedIndex(0);
+    }
+
+    // Fills the "My Listings" table (own items only)
+    private void refreshMyListingsTable() {
+        myListingsTableModel.setRowCount(0);
+
+        ArrayList<MarketplaceItem> itemList = itemController.getMyItems(loginUser.getUserId());
+
+        for (int i = 0; i < itemList.size(); i++) {
+            MarketplaceItem item = itemList.get(i);
+            Object[] row = { item.getItemId(), item.getTitle(), item.getCategory(),
+                    item.getItemCondition(), String.format("%.2f", item.getPrice()),
+                    item.getStatus() };
+            myListingsTableModel.addRow(row);
+        }
+    }
+}

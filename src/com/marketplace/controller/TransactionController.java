@@ -42,7 +42,7 @@ public class TransactionController {
     // Returns double[] { discountAmount, finalPrice } so the GUI can
     // update its labels instantly without touching the database.
     public double[] previewCheckout(double originalPrice, int pointsRedeemed)
-            throws InsufficientPointsException, InvalidInputException {
+            throws InvalidInputException {
 
         // Validate: points cannot be negative
         if (pointsRedeemed < 0) {
@@ -71,9 +71,22 @@ public class TransactionController {
     public Transaction confirmPurchase(User buyer, MarketplaceItem item, int pointsRedeemed)
             throws InsufficientPointsException, InvalidInputException {
 
+        // Role rule: only buyers (customers) can purchase.
+        // The shop staff (sellers) manage listings, they do not buy.
+        if (!buyer.getRole().equals("buyer")) {
+            throw new InvalidInputException("Only buyer accounts can purchase items.");
+        }
+
         // Validate: buyer cannot buy their own item
         if (buyer.getUserId() == item.getSellerId()) {
             throw new InvalidInputException("You cannot buy your own item.");
+        }
+
+        // Re-check with the FRESH item row: the item may have been sold
+        // from another checkout window since this one was opened
+        MarketplaceItem freshItem = itemController.getItem(item.getItemId());
+        if (freshItem == null || !freshItem.getStatus().equals("available")) {
+            throw new InvalidInputException("This item is no longer available.");
         }
 
         // Validate: points cannot be negative
@@ -93,9 +106,12 @@ public class TransactionController {
         // Formula: discount = points x POINT_VALUE_RM (1 point = RM0.10)
         double discountAmount = pointsRedeemed * POINT_VALUE_RM;
 
-        // Rule: discount can never be bigger than the original price
+        // Rule: discount can never be bigger than the original price.
+        // Only the points actually used for the discount are deducted,
+        // so the buyer never spends points beyond the item's value.
         if (discountAmount > originalPrice) {
             discountAmount = originalPrice;
+            pointsRedeemed = (int) Math.round(originalPrice / POINT_VALUE_RM);
         }
 
         // Formula: final price = original price - discount
@@ -113,14 +129,23 @@ public class TransactionController {
         Transaction transaction = new Transaction(0, buyer.getUserId(), item.getItemId(),
                 originalPrice, pointsRedeemed, discountAmount, finalPrice, pointsEarned, now, 0);
         int newTxId = insertTransaction(transaction);
+        if (newTxId == 0) {
+            // INSERT failed: stop here so the item is NOT marked sold
+            // and the buyer's points are NOT deducted
+            throw new RuntimeException("Could not save the transaction. Is the database running?");
+        }
         transaction.setTxId(newTxId);
 
         // Mark the item as sold so it disappears from the marketplace
-        itemController.markAsSold(item.getItemId());
+        if (!itemController.markAsSold(item.getItemId())) {
+            throw new RuntimeException("Could not mark the item as sold.");
+        }
 
         // Update the buyer's points balance: minus redeemed, plus earned
-        authController.updateUserPoints(buyer.getUserId(), -pointsRedeemed);
-        authController.updateUserPoints(buyer.getUserId(), pointsEarned);
+        if (!authController.updateUserPoints(buyer.getUserId(), -pointsRedeemed)
+                || !authController.updateUserPoints(buyer.getUserId(), pointsEarned)) {
+            throw new RuntimeException("Could not update the points balance.");
+        }
 
         // Reward log 1: points redeemed (negative change)
         insertRewardLog(new RewardLog(0, buyer.getUserId(), newTxId,

@@ -42,7 +42,6 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
     private JButton searchButton;
     private JButton buyButton;
     private JButton profileButton;
-    private JButton refreshButton;
     private JTable marketTable;
     private DefaultTableModel marketTableModel;
 
@@ -77,15 +76,23 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         topPanel.add(profileButton);
         add(topPanel, BorderLayout.NORTH);
 
-        // ---------- CENTER: the two tab panels ----------
+        // ---------- CENTER: tabs depend on the role ----------
+        // The shop (seller) manages inventory: "My Listings" only.
+        // Customers (buyer) browse and buy: "Marketplace" only.
         javax.swing.JTabbedPane tabbedPane = new javax.swing.JTabbedPane();
-        tabbedPane.addTab("Marketplace", buildMarketplacePanel());
-        tabbedPane.addTab("My Listings", buildMyListingsPanel());
+        if (user.getRole().equals("buyer")) {
+            tabbedPane.addTab("Marketplace", buildMarketplacePanel());
+        } else {
+            tabbedPane.addTab("My Listings", buildMyListingsPanel());
+        }
         add(tabbedPane, BorderLayout.CENTER);
 
-        // Load data into both tables on startup
-        refreshMarketTable();
-        refreshMyListingsTable();
+        // Load data into the visible table on startup
+        if (user.getRole().equals("buyer")) {
+            refreshMarketTable();
+        } else {
+            refreshMyListingsTable();
+        }
     }
 
     // Builds the "Marketplace" tab: search bar + JTable + buy button
@@ -105,6 +112,9 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         searchButton = new JButton("Search");
         searchButton.addActionListener(this);
         searchPanel.add(searchButton);
+
+        // Pressing Enter in the search box also triggers the search
+        searchField.addActionListener(this);
         panel.add(searchPanel, BorderLayout.NORTH);
 
         // Item table: active (is_deleted = 0) and available items only
@@ -195,7 +205,7 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
     // Button actions for ALL buttons in this frame
     @Override
     public void actionPerformed(ActionEvent e) {
-        if (e.getSource() == searchButton) {
+        if (e.getSource() == searchButton || e.getSource() == searchField) {
             refreshMarketTable();
         } else if (e.getSource() == buyButton) {
             doBuy();
@@ -205,7 +215,7 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
             if (fresh != null) {
                 loginUser = fresh;
             }
-            new ProfileFrame(loginUser).setVisible(true);
+            new ProfileFrame(loginUser, this).setVisible(true);
         } else if (e.getSource() == addButton) {
             doAddListing();
         } else if (e.getSource() == updateButton) {
@@ -221,7 +231,11 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
 
     // Fills the marketplace table using the current keyword + category filter.
     // All rows come from searchItems() which already hides is_deleted = 1.
+    // No-op for sellers: their window has no marketplace tab.
     private void refreshMarketTable() {
+        if (marketTable == null) {
+            return;
+        }
         marketTableModel.setRowCount(0); // clear old rows
 
         String keyword = searchField.getText();
@@ -401,8 +415,12 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         conditionCombo.setSelectedIndex(0);
     }
 
-    // Fills the "My Listings" table (own items only)
+    // Fills the "My Listings" table (own items only).
+    // No-op for buyers: their window has no listings tab.
     private void refreshMyListingsTable() {
+        if (myListingsTable == null) {
+            return;
+        }
         myListingsTableModel.setRowCount(0);
 
         ArrayList<MarketplaceItem> itemList = itemController.getMyItems(loginUser.getUserId());

@@ -25,13 +25,17 @@ import com.marketplace.model.RewardLog;
 import com.marketplace.model.Transaction;
 import com.marketplace.model.User;
 import java.util.ArrayList;
+import javax.swing.WindowConstants;
 
 // VIEW: the profile window with two tabs:
 // Tab 1 "My Profile" = update info + deactivate account,
 // Tab 2 "History" = reward logs + past transactions.
+// The MarketplaceFrame passes itself in so that after deactivating
+// the account it can close the marketplace and return to the login.
 public class ProfileFrame extends JFrame implements ActionListener {
 
     private User loginUser;
+    private MarketplaceFrame ownerFrame;   // closed after deactivation
 
     private AuthController authController;
     private TransactionController transactionController;
@@ -50,14 +54,16 @@ public class ProfileFrame extends JFrame implements ActionListener {
     private JTable transactionTable;
     private DefaultTableModel transactionTableModel;
 
-    public ProfileFrame(User user) {
+    public ProfileFrame(User user, MarketplaceFrame ownerFrame) {
         this.loginUser = user;
+        this.ownerFrame = ownerFrame;
         this.authController = new AuthController();
         this.transactionController = new TransactionController();
 
         setTitle("My Profile - " + user.getName());
         setSize(700, 480);
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        // Never EXIT on close here: only the login/marketplace window owns the app
+        setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
 
         JTabbedPane tabbedPane = new JTabbedPane();
@@ -195,7 +201,12 @@ public class ProfileFrame extends JFrame implements ActionListener {
             JOptionPane.showMessageDialog(this,
                     "Account deactivated (is_deleted = 1). Goodbye!",
                     "Deactivated", JOptionPane.INFORMATION_MESSAGE);
-            dispose(); // close the profile window (login screen is still open behind)
+            dispose(); // close this profile window
+            // Close the marketplace window and go back to the login screen
+            if (ownerFrame != null) {
+                ownerFrame.dispose();
+            }
+            new LoginFrame().setVisible(true);
         } else {
             JOptionPane.showMessageDialog(this, "Deactivation failed.",
                     "Error", JOptionPane.ERROR_MESSAGE);

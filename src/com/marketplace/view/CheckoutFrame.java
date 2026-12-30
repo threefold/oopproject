@@ -12,6 +12,8 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 import com.marketplace.controller.TransactionController;
 import com.marketplace.exception.InsufficientPointsException;
@@ -69,6 +71,12 @@ public class CheckoutFrame extends JFrame implements ActionListener {
         centerPanel.add(new JLabel("Points to redeem:"));
         pointsField = new JTextField("0");
         pointsField.addActionListener(this); // recalculates on Enter too
+        pointsField.getDocument().addDocumentListener(new DocumentListener() {
+            // Recalculate on every keystroke so the labels update live
+            public void insertUpdate(DocumentEvent e) { updateLiveCalculation(); }
+            public void removeUpdate(DocumentEvent e) { updateLiveCalculation(); }
+            public void changedUpdate(DocumentEvent e) { updateLiveCalculation(); }
+        });
         centerPanel.add(pointsField);
 
         discountLabel = new JLabel("Discount: RM0.00");
@@ -125,10 +133,6 @@ public class CheckoutFrame extends JFrame implements ActionListener {
         } catch (NumberFormatException ex) {
             // Not a number yet: ignore silently, labels keep the last valid values
         } catch (InvalidInputException ex) {
-            discountLabel.setText("Discount: -");
-            finalPriceLabel.setText("Final Price: -");
-        } catch (InsufficientPointsException ex) {
-            // previewCheckout never throws this, kept for safety
             discountLabel.setText("Discount: -");
             finalPriceLabel.setText("Final Price: -");
         }

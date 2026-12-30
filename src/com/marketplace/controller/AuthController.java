@@ -94,9 +94,9 @@ public class AuthController {
         try {
             connection = DatabaseConnection.getConnection();
 
-            // SQL: insert a new user with the default 0 points
-            String sql = "INSERT INTO users (name, email, password, role, points_balance, is_deleted) "
-                    + "VALUES (?, ?, ?, ?, 0, 0)";
+            // SQL: insert a new user with the default 0 points and RM0.00 balance
+            String sql = "INSERT INTO users (name, email, password, role, points_balance, balance, is_deleted) "
+                    + "VALUES (?, ?, ?, ?, 0, 0.00, 0)";
             statement = connection.prepareStatement(sql);
             statement.setString(1, user.getName());
             statement.setString(2, user.getEmail());
@@ -273,6 +273,30 @@ public class AuthController {
         return success;
     }
 
+    // ADD money (positive changeAmount) or SUBTRACT money (negative changeAmount)
+    // from the buyer's RM balance. Rounded to 2 decimals to avoid float drift.
+    public boolean updateUserBalance(int userId, double changeAmount) {
+        boolean success = false;
+        Connection connection = null;
+        PreparedStatement statement = null;
+        try {
+            connection = DatabaseConnection.getConnection();
+
+            // SQL: balance = ROUND(balance + changeAmount, 2)
+            String sql = "UPDATE users SET balance = ROUND(balance + ?, 2) WHERE user_id = ?";
+            statement = connection.prepareStatement(sql);
+            statement.setDouble(1, changeAmount);
+            statement.setInt(2, userId);
+            statement.executeUpdate();
+            success = true;
+        } catch (Exception e) {
+            System.out.println("AuthController.updateUserBalance error: " + e.getMessage());
+        } finally {
+            DatabaseConnection.close(connection, statement, null);
+        }
+        return success;
+    }
+
     // Helper: turns the current ResultSet row into a User object
     public User readUser(ResultSet resultSet) throws Exception {
         User user = new User();
@@ -282,6 +306,7 @@ public class AuthController {
         user.setPassword(resultSet.getString("password"));
         user.setRole(resultSet.getString("role"));
         user.setPointsBalance(resultSet.getInt("points_balance"));
+        user.setBalance(resultSet.getDouble("balance"));
         user.setIsDeleted(resultSet.getInt("is_deleted"));
         return user;
     }

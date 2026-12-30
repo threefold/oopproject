@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.sql.Timestamp;
 
 import com.marketplace.database.DatabaseConnection;
+import com.marketplace.exception.InsufficientBalanceException;
 import com.marketplace.exception.InsufficientPointsException;
 import com.marketplace.exception.InvalidInputException;
 import com.marketplace.model.MarketplaceItem;
@@ -67,9 +68,10 @@ public class TransactionController {
     }
 
     // CONFIRM PURCHASE: the full flow when the buyer clicks "Confirm Purchase".
+    // Payment is taken from the buyer's money balance (top up first if needed).
     // Returns the saved Transaction (with txId) so the GUI can export the receipt.
     public Transaction confirmPurchase(User buyer, MarketplaceItem item, int pointsRedeemed)
-            throws InsufficientPointsException, InvalidInputException {
+            throws InsufficientPointsException, InsufficientBalanceException, InvalidInputException {
 
         // Role rule: only buyers (customers) can purchase.
         // The shop staff (sellers) manage listings, they do not buy.
@@ -94,6 +96,14 @@ public class TransactionController {
             throw new InvalidInputException("Points to redeem cannot be negative.");
         }
 
+        // Load the FRESH buyer row so the checks use the real values
+        // (the buyer may have topped up in another window since login)
+        User freshBuyer = authController.findUserById(buyer.getUserId());
+        if (freshBuyer != null) {
+            buyer.setPointsBalance(freshBuyer.getPointsBalance());
+            buyer.setBalance(freshBuyer.getBalance());
+        }
+
         // Validate: cannot redeem more points than the buyer owns (custom exception)
         if (pointsRedeemed > buyer.getPointsBalance()) {
             throw new InsufficientPointsException(
@@ -116,6 +126,16 @@ public class TransactionController {
 
         // Formula: final price = original price - discount
         double finalPrice = originalPrice - discountAmount;
+
+        // Validate: the buyer's money balance must cover the final price
+        // (custom exception, rounded to 2 decimals to avoid float drift)
+        double roundedFinalPrice = Math.round(finalPrice * 100.0) / 100.0;
+        if (roundedFinalPrice > buyer.getBalance()) {
+            throw new InsufficientBalanceException(
+                    "Final price is RM" + String.format("%.2f", roundedFinalPrice)
+                    + " but your balance is only RM" + String.format("%.2f", buyer.getBalance())
+                    + ". Please top up your balance first.");
+        }
 
         // Formula: points earned comes from the ITEM subclass override
         // (ElectronicsItem, ClothingItem, BookItem each calculate differently)
@@ -147,6 +167,11 @@ public class TransactionController {
             throw new RuntimeException("Could not update the points balance.");
         }
 
+        // Deduct the money paid from the buyer's balance (payment)
+        if (!authController.updateUserBalance(buyer.getUserId(), -roundedFinalPrice)) {
+            throw new RuntimeException("Could not update the balance.");
+        }
+
         // Reward log 1: points redeemed (negative change)
         insertRewardLog(new RewardLog(0, buyer.getUserId(), newTxId,
                 -pointsRedeemed, "Points redeemed at checkout", now));
@@ -155,10 +180,11 @@ public class TransactionController {
         insertRewardLog(new RewardLog(0, buyer.getUserId(), newTxId,
                 pointsEarned, "Points earned from purchase", now));
 
-        // Refresh the buyer object so the GUI shows the new balance
-        User freshBuyer = authController.findUserById(buyer.getUserId());
-        if (freshBuyer != null) {
-            buyer.setPointsBalance(freshBuyer.getPointsBalance());
+        // Refresh the buyer object so the GUI shows the NEW points AND balance
+        User afterBuyer = authController.findUserById(buyer.getUserId());
+        if (afterBuyer != null) {
+            buyer.setPointsBalance(afterBuyer.getPointsBalance());
+            buyer.setBalance(afterBuyer.getBalance());
         }
 
         return transaction;
@@ -209,6 +235,45 @@ public class TransactionController {
             buyer.setPointsBalance(freshBuyer.getPointsBalance());
         }
         return buyer.getPointsBalance();
+    }
+
+    // TOP UP BALANCE: the buyer adds money (RM) to their own balance.
+    // Any amount MORE than RM1.00 is accepted (no upper limit).
+    // Returns the new balance so the GUI can refresh its labels.
+    public double topUpBalance(User buyer, String amountText) throws InvalidInputException {
+
+        // Role rule: only buyers hold a money balance
+        if (!buyer.getRole().equals("buyer")) {
+            throw new InvalidInputException("Only buyer accounts can top up the balance.");
+        }
+
+        // Validate: the amount must be a number
+        double amountRm = 0.0;
+        try {
+            amountRm = Double.parseDouble(amountText.trim());
+        } catch (Exception e) {
+            throw new InvalidInputException("Top-up amount must be a number, for example 50.00");
+        }
+
+        // Rule: the amount must be more than RM1 (no other restriction)
+        if (amountRm <= 1.0) {
+            throw new InvalidInputException("Top-up amount must be more than RM1.00.");
+        }
+
+        // Round to 2 decimals so the balance stays a clean money value
+        double roundedAmount = Math.round(amountRm * 100.0) / 100.0;
+
+        // Update the balance in the database
+        if (!authController.updateUserBalance(buyer.getUserId(), roundedAmount)) {
+            throw new RuntimeException("Could not save the top-up. Is the database running?");
+        }
+
+        // Refresh the buyer object so the GUI shows the new balance
+        User freshBuyer = authController.findUserById(buyer.getUserId());
+        if (freshBuyer != null) {
+            buyer.setBalance(freshBuyer.getBalance());
+        }
+        return buyer.getBalance();
     }
 
     // View all past transactions of one buyer (newest first, active only)

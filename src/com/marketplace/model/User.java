@@ -10,6 +10,7 @@ public class User implements Rewardable {
     private String password;
     private String role;          // "buyer" or "seller"
     private int pointsBalance;
+    private double balance;       // buyer's money balance in RM (wallet)
     private int isDeleted;        // 0 = active, 1 = soft-deleted
 
     // Default no-arg constructor (constructor overloading)
@@ -20,6 +21,7 @@ public class User implements Rewardable {
         this.password = "";
         this.role = "buyer";
         this.pointsBalance = 0;
+        this.balance = 0.0;
         this.isDeleted = 0;
     }
 
@@ -32,6 +34,20 @@ public class User implements Rewardable {
         this.password = password;
         this.role = role;
         this.pointsBalance = pointsBalance;
+        this.balance = 0.0;
+        this.isDeleted = isDeleted;
+    }
+
+    // Parameterized constructor with balance (constructor overloading)
+    public User(int userId, String name, String email, String password,
+                String role, int pointsBalance, double balance, int isDeleted) {
+        this.userId = userId;
+        this.name = name;
+        this.email = email;
+        this.password = password;
+        this.role = role;
+        this.pointsBalance = pointsBalance;
+        this.balance = balance;
         this.isDeleted = isDeleted;
     }
 
@@ -84,6 +100,14 @@ public class User implements Rewardable {
         this.pointsBalance = pointsBalance;
     }
 
+    public double getBalance() {
+        return balance;
+    }
+
+    public void setBalance(double balance) {
+        this.balance = balance;
+    }
+
     public int getIsDeleted() {
         return isDeleted;
     }
@@ -100,6 +124,7 @@ public class User implements Rewardable {
             return name + " (" + email + ") | Role: " + role;
         }
         return name + " (" + email + ") | Role: " + role
-                + " | Points: " + pointsBalance;
+                + " | Points: " + pointsBalance
+                + " | Balance: RM" + String.format("%.2f", balance);
     }
 }

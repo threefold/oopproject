@@ -16,6 +16,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 import com.marketplace.controller.TransactionController;
+import com.marketplace.exception.InsufficientBalanceException;
 import com.marketplace.exception.InsufficientPointsException;
 import com.marketplace.exception.InvalidInputException;
 import com.marketplace.model.MarketplaceItem;
@@ -32,11 +33,13 @@ public class CheckoutFrame extends JFrame implements ActionListener {
 
     private JLabel originalPriceLabel;
     private JLabel balanceLabel;     // shows the buyer's current points
+    private JLabel walletLabel;      // shows the buyer's money balance (RM)
     private JTextField pointsField;  // how many points to redeem
     private JLabel discountLabel;    // live-updated discount
     private JLabel finalPriceLabel;  // live-updated final price
     private JLabel earnLabel;        // live-updated points to be earned
     private JButton confirmButton;
+    private JButton topUpButton;     // add money to the balance before paying
     private JButton exportButton;    // PDF receipt (enabled after purchase)
     private Transaction lastTransaction; // saved purchase for the receipt
 
@@ -54,7 +57,7 @@ public class CheckoutFrame extends JFrame implements ActionListener {
         setLocationRelativeTo(null);
 
         // ---------- TOP: item info ----------
-        JPanel infoPanel = new JPanel(new GridLayout(4, 1, 5, 5));
+        JPanel infoPanel = new JPanel(new GridLayout(5, 1, 5, 5));
         infoPanel.add(new JLabel("Item: " + item.getTitle() + " (" + item.getCategory()
                 + ", " + item.getItemCondition() + ")"));
         originalPriceLabel = new JLabel("Original Price: RM"
@@ -62,6 +65,9 @@ public class CheckoutFrame extends JFrame implements ActionListener {
         infoPanel.add(originalPriceLabel);
         balanceLabel = new JLabel("Your Points Balance: " + buyer.getPointsBalance());
         infoPanel.add(balanceLabel);
+        walletLabel = new JLabel("Your Money Balance: RM"
+                + String.format("%.2f", buyer.getBalance()));
+        infoPanel.add(walletLabel);
         infoPanel.add(new JLabel("(This item gives " + item.calculateRewardPoints()
                 + " reward points)"));
         add(infoPanel, BorderLayout.NORTH);
@@ -97,11 +103,14 @@ public class CheckoutFrame extends JFrame implements ActionListener {
         // ---------- BOTTOM: buttons ----------
         JPanel buttonPanel = new JPanel(new FlowLayout());
         confirmButton = new JButton("Confirm Purchase");
+        topUpButton = new JButton("Top Up Balance");
         exportButton = new JButton("Export PDF Receipt");
         exportButton.setEnabled(false); // can only export AFTER a purchase
         confirmButton.addActionListener(this);
+        topUpButton.addActionListener(this);
         exportButton.addActionListener(this);
         buttonPanel.add(confirmButton);
+        buttonPanel.add(topUpButton);
         buttonPanel.add(exportButton);
         add(buttonPanel, BorderLayout.SOUTH);
     }
@@ -111,6 +120,8 @@ public class CheckoutFrame extends JFrame implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == confirmButton) {
             doConfirmPurchase();
+        } else if (e.getSource() == topUpButton) {
+            doTopUpBalance();
         } else if (e.getSource() == exportButton) {
             doExportReceipt();
         } else if (e.getSource() == pointsField) {
@@ -138,6 +149,33 @@ public class CheckoutFrame extends JFrame implements ActionListener {
         }
     }
 
+    // TOP UP BALANCE button: add money (RM) to the balance before paying.
+    // Any amount more than RM1.00 is accepted.
+    private void doTopUpBalance() {
+        String amountText = JOptionPane.showInputDialog(this,
+                "Enter the top-up amount in RM (must be more than RM1.00):",
+                "Top Up Balance", JOptionPane.QUESTION_MESSAGE);
+        if (amountText == null || amountText.trim().equals("")) {
+            return; // user cancelled or typed nothing
+        }
+
+        try {
+            double newBalance = transactionController.topUpBalance(buyer, amountText);
+            walletLabel.setText("Your Money Balance: RM"
+                    + String.format("%.2f", newBalance));
+            JOptionPane.showMessageDialog(this,
+                    "Top-up successful! Your new balance is RM"
+                    + String.format("%.2f", newBalance) + ".",
+                    "Top Up Success", JOptionPane.INFORMATION_MESSAGE);
+        } catch (InvalidInputException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Invalid Input", JOptionPane.WARNING_MESSAGE);
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     // CONFIRM PURCHASE button: runs the full purchase flow
     private void doConfirmPurchase() {
         int pointsRedeemed = 0;
@@ -150,7 +188,7 @@ public class CheckoutFrame extends JFrame implements ActionListener {
         }
 
         try {
-            // Controller: validates, calculates, saves transaction, updates points
+            // Controller: validates, calculates, saves transaction, updates points + balance
             Transaction transaction = transactionController.confirmPurchase(buyer, item, pointsRedeemed);
             lastTransaction = transaction;
 
@@ -159,8 +197,12 @@ public class CheckoutFrame extends JFrame implements ActionListener {
                     "Purchase successful!\n" + transaction.displaySummary(),
                     "Success", JOptionPane.INFORMATION_MESSAGE);
 
+            // Refresh BOTH balances after the payment (points and money)
             balanceLabel.setText("Your Points Balance: " + buyer.getPointsBalance());
+            walletLabel.setText("Your Money Balance: RM"
+                    + String.format("%.2f", buyer.getBalance()));
             confirmButton.setEnabled(false);        // prevent buying twice
+            topUpButton.setEnabled(false);          // no top-up needed after paying
             exportButton.setEnabled(true);          // receipt can be exported now
             earnLabel.setText("Points you will earn: " + transaction.getPointsEarned()
                     + " (earned!)");
@@ -168,6 +210,10 @@ public class CheckoutFrame extends JFrame implements ActionListener {
             // Custom exception caught cleanly with a pop-up
             JOptionPane.showMessageDialog(this, ex.getMessage(),
                     "Not Enough Points", JOptionPane.WARNING_MESSAGE);
+        } catch (InsufficientBalanceException ex) {
+            // Custom exception caught cleanly with a pop-up
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Not Enough Balance", JOptionPane.WARNING_MESSAGE);
         } catch (InvalidInputException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(),
                     "Invalid Input", JOptionPane.WARNING_MESSAGE);

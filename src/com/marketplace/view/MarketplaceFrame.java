@@ -44,6 +44,7 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
     private JButton profileButton;
     private JTable marketTable;
     private DefaultTableModel marketTableModel;
+    private JLabel welcomeLabel;  // shows points + balance, refreshed after payments
 
     // ---------- My Listings tab components ----------
     private JTable myListingsTable;
@@ -72,7 +73,8 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
 
         // ---------- TOP: welcome bar ----------
         JPanel topPanel = new JPanel(new FlowLayout());
-        topPanel.add(new JLabel("Logged in: " + user.displaySummary()));
+        welcomeLabel = new JLabel("Logged in: " + user.displaySummary());
+        topPanel.add(welcomeLabel);
         profileButton = new JButton("My Profile");
         profileButton.addActionListener(this);
         topPanel.add(profileButton);
@@ -287,7 +289,21 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         if (fresh != null) {
             loginUser = fresh;
         }
-        new CheckoutFrame(loginUser, item).setVisible(true);
+        CheckoutFrame checkout = new CheckoutFrame(loginUser, item);
+        // When checkout closes, refresh the top bar: the purchase may have
+        // changed the buyer's points and money balance
+        checkout.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosed(java.awt.event.WindowEvent e) {
+                User updated = authController.findUserById(loginUser.getUserId());
+                if (updated != null) {
+                    loginUser = updated;
+                }
+                welcomeLabel.setText("Logged in: " + loginUser.displaySummary());
+                refreshMarketTable();
+            }
+        });
+        checkout.setVisible(true);
         refreshMarketTable(); // hide the sold item right away
     }
 

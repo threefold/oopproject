@@ -19,10 +19,13 @@ controller).
 - **Login & registration** — buyer and seller roles (each sees only its own tab), soft-deleted accounts cannot log in
 - **Marketplace tab** — search items by keyword + category, buy with reward-point redemption
 - **My Listings tab** — add / update / soft-delete your own items (double-click a row to edit)
-- **Checkout** — live price preview while typing, points = discount (1 point = RM0.10)
+- **Checkout** — live price preview while typing, points = discount (1 point = RM0.10),
+  payment is taken from the buyer's money balance
+- **Balance** — buyer's money balance (RM) shown in checkout and profile; top up with
+  any amount more than RM1.00 (no upper limit)
 - **Rewards** — points earned per item category (polymorphic `calculateRewardPoints()`),
   full points history in `reward_logs`
-- **Profile** — update name/email/password, deactivate account (soft delete)
+- **Profile** — update name/email/password, deactivate account (soft delete), top up points and balance
 - **PDF receipt** — exported per purchase via OpenPDF (`receipt_<tx_id>.pdf`)
 
 ## Requirements
@@ -44,17 +47,19 @@ If your MySQL credentials differ, edit `DatabaseConnection.java`.
 
 ## Demo accounts (password `1234`)
 
-| Name         | Email             | Role   | Points |
-|--------------|-------------------|--------|--------|
-| David Goh    | david@test.com    | seller | 0      |
-| Alice Tan    | alice@test.com    | seller | 150    |
-| Bob Lim      | bob@test.com      | buyer  | 80     |
-| Charlie Wong | charlie@test.com  | buyer  | 40     |
+| Name         | Email             | Role   | Points | Balance (RM) |
+|--------------|-------------------|--------|--------|--------------|
+| David Goh    | david@test.com    | seller | 0      | 0.00         |
+| Alice Tan    | alice@test.com    | seller | 150    | 0.00         |
+| Bob Lim      | bob@test.com      | buyer  | 80     | 500.00       |
+| Charlie Wong | charlie@test.com  | buyer  | 40     | 100.00       |
 
 ## Reward rules
 
 - Redeem: 1 point = RM0.10 off, discount capped at the item price; only the
   points actually used are deducted.
+- Payment: the final price is deducted from the buyer's money balance
+  (top up first if the balance is not enough — any amount more than RM1.00).
 - Earn (per category, plus condition bonus "New" +15 / "Like New" +10):
   - Electronics: 2 points per RM1
   - Clothing: 1 point per RM1 + flat 5

@@ -16,6 +16,7 @@ CREATE TABLE users (
     password       VARCHAR(100) NOT NULL,
     role           VARCHAR(20)  NOT NULL DEFAULT 'buyer',   -- 'buyer' or 'seller'
     points_balance INT          NOT NULL DEFAULT 0,
+    balance        DOUBLE       NOT NULL DEFAULT 0.00,      -- buyer's money balance (RM)
     is_deleted     TINYINT      NOT NULL DEFAULT 0          -- soft delete flag
 );
 
@@ -65,11 +66,11 @@ CREATE TABLE reward_logs (
 -- SAMPLE SEED DATA (password is plain text on purpose:
 -- this is a Year 2 OOP demo, not a security module)
 -- ============================================================
-INSERT INTO users (name, email, password, role, points_balance) VALUES
-('David Goh',     'david@test.com',  '1234',  'seller', 0),
-('Alice Tan',    'alice@test.com',  '1234',  'seller', 150),
-('Bob Lim',      'bob@test.com',    '1234',  'buyer',  80),
-('Charlie Wong', 'charlie@test.com','1234',  'buyer',  40);
+INSERT INTO users (name, email, password, role, points_balance, balance) VALUES
+('David Goh',     'david@test.com',  '1234',  'seller', 0,   0.00),
+('Alice Tan',    'alice@test.com',  '1234',  'seller', 150, 0.00),
+('Bob Lim',      'bob@test.com',    '1234',  'buyer',  80,  500.00),
+('Charlie Wong', 'charlie@test.com','1234',  'buyer',  40,  100.00);
 
 INSERT INTO items (seller_id, title, category, item_condition, price, reward_points) VALUES
 (2, 'iPhone 11 64GB',        'Electronics', 'Used',     1200.00, 1200),

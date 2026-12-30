@@ -16,12 +16,12 @@ import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 
 import com.marketplace.controller.AuthController;
-import com.marketplace.controller.TransactionController;
 import com.marketplace.exception.InvalidInputException;
 import com.marketplace.model.User;
 
 // VIEW: the login + registration window.
-// This is the first screen; after login it opens MarketplaceFrame.
+// Opened from LaunchFrame with a mode: "login" shows only the login
+// fields, "register" shows the full registration form.
 public class LoginFrame extends JFrame implements ActionListener {
 
     private JTextField emailField;
@@ -30,26 +30,47 @@ public class LoginFrame extends JFrame implements ActionListener {
     private JComboBox<String> roleCombo;   // "buyer" or "seller"
     private JButton loginButton;
     private JButton registerButton;
+    private JButton backButton;            // back to the launcher screen
 
     private AuthController authController;
+    private String mode;                   // "login" or "register"
 
+    // Open in login or register mode (called from LaunchFrame)
+    public LoginFrame(String mode) {
+        this.mode = mode;
+        buildWindow();
+    }
+
+    // Kept for backwards compatibility: default is the login mode
     public LoginFrame() {
+        this.mode = "login";
+        buildWindow();
+    }
+
+    private void buildWindow() {
         this.authController = new AuthController();
 
-        setTitle("Pre-Loved Marketplace - Login");
-        setSize(420, 260);
+        boolean registerMode = mode.equals("register");
+
+        setTitle("Pre-Loved Marketplace - " + (registerMode ? "Register" : "Login"));
+        setSize(420, registerMode ? 300 : 220);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null); // center on screen
 
         // ---------- TOP: app title ----------
-        JLabel titleLabel = new JLabel("Pre-Loved Marketplace", JLabel.CENTER);
+        JLabel titleLabel = new JLabel(
+                registerMode ? "Create a New Account" : "Welcome Back", JLabel.CENTER);
         add(titleLabel, BorderLayout.NORTH);
 
-        // ---------- CENTER: login + register form (GridLayout rows) ----------
-        JPanel formPanel = new JPanel(new GridLayout(4, 2, 5, 5));
-        formPanel.add(new JLabel("Name (register):"));
-        nameField = new JTextField();
-        formPanel.add(nameField);
+        // ---------- CENTER: form (fields depend on the mode) ----------
+        int rows = registerMode ? 4 : 2;
+        JPanel formPanel = new JPanel(new GridLayout(rows, 2, 5, 5));
+
+        if (registerMode) {
+            formPanel.add(new JLabel("Name:"));
+            nameField = new JTextField();
+            formPanel.add(nameField);
+        }
 
         formPanel.add(new JLabel("Email:"));
         emailField = new JTextField();
@@ -59,31 +80,43 @@ public class LoginFrame extends JFrame implements ActionListener {
         passwordField = new JPasswordField();
         formPanel.add(passwordField);
 
-        formPanel.add(new JLabel("Role (register):"));
-        String[] roles = { "buyer", "seller" };
-        roleCombo = new JComboBox<String>(roles);
-        formPanel.add(roleCombo);
+        if (registerMode) {
+            formPanel.add(new JLabel("Role:"));
+            String[] roles = { "buyer", "seller" };
+            roleCombo = new JComboBox<String>(roles);
+            formPanel.add(roleCombo);
+        }
 
         add(formPanel, BorderLayout.CENTER);
 
         // ---------- BOTTOM: buttons (FlowLayout) ----------
         JPanel buttonPanel = new JPanel(new FlowLayout());
-        loginButton = new JButton("Login");
-        registerButton = new JButton("Register");
-        loginButton.addActionListener(this);
-        registerButton.addActionListener(this);
-        buttonPanel.add(loginButton);
-        buttonPanel.add(registerButton);
+        if (registerMode) {
+            registerButton = new JButton("Register");
+            registerButton.addActionListener(this);
+            buttonPanel.add(registerButton);
+        } else {
+            loginButton = new JButton("Login");
+            loginButton.addActionListener(this);
+            buttonPanel.add(loginButton);
+        }
+        backButton = new JButton("Back");
+        backButton.addActionListener(this);
+        buttonPanel.add(backButton);
         add(buttonPanel, BorderLayout.SOUTH);
     }
 
-    // Button actions: works for BOTH buttons (standard ActionListener pattern)
+    // Button actions: works for ALL buttons (standard ActionListener pattern)
     @Override
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == loginButton) {
             doLogin();
         } else if (e.getSource() == registerButton) {
             doRegister();
+        } else if (e.getSource() == backButton) {
+            // Back to the launcher (choose login or register again)
+            new LaunchFrame().setVisible(true);
+            dispose();
         }
     }
 
@@ -123,15 +156,16 @@ public class LoginFrame extends JFrame implements ActionListener {
             String role = (String) roleCombo.getSelectedItem();
 
             // Ask the controller to validate and save the new user
+            // (the controller also rejects duplicate emails)
             authController.register(name, email, password, role);
 
             JOptionPane.showMessageDialog(this,
-                    "Registration successful! You can login now.",
+                    "Registration successful! Please login.",
                     "Register Success", JOptionPane.INFORMATION_MESSAGE);
 
-            nameField.setText("");
-            emailField.setText("");
-            passwordField.setText("");
+            // Switch to the login screen with the email pre-filled
+            new LoginFrame("login").setVisible(true);
+            dispose();
         } catch (InvalidInputException ex) {
             // Custom exception caught cleanly with a pop-up
             JOptionPane.showMessageDialog(this, ex.getMessage(),

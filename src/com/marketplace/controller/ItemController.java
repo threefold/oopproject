@@ -111,8 +111,10 @@ public class ItemController {
 
     // CREATE a new item: validates input, builds the correct subclass,
     // and inserts it into the database.
+    // rewardPointsText: the seller decides how many points the item gives
+    // (base rule RM1 = 1 point; an empty box uses that default).
     public boolean addItem(int sellerId, String title, String category,
-                           String condition, String priceText)
+                           String condition, String priceText, String rewardPointsText)
             throws InvalidInputException {
 
         // Validate: all fields must be filled
@@ -132,9 +134,12 @@ public class ItemController {
             throw new InvalidInputException("Price must be more than RM0.00.");
         }
 
+        // Seller-set reward points; default rule: RM1 = 1 point
+        int rewardPoints = parseRewardPoints(rewardPointsText, price);
+
         // Build the subclass object based on the chosen category
         MarketplaceItem item = createItem(0, sellerId, title.trim(), category, condition, price,
-                "available", 0);
+                rewardPoints, "available", 0);
 
         Connection connection = null;
         PreparedStatement statement = null;
@@ -142,14 +147,16 @@ public class ItemController {
             connection = DatabaseConnection.getConnection();
 
             // SQL: insert new item, status starts as 'available'
-            String sql = "INSERT INTO items (seller_id, title, category, item_condition, price, status, is_deleted) "
-                    + "VALUES (?, ?, ?, ?, ?, 'available', 0)";
+            String sql = "INSERT INTO items (seller_id, title, category, item_condition, price, "
+                    + "reward_points, status, is_deleted) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, 'available', 0)";
             statement = connection.prepareStatement(sql);
             statement.setInt(1, item.getSellerId());
             statement.setString(2, item.getTitle());
             statement.setString(3, item.getCategory());
             statement.setString(4, item.getItemCondition());
             statement.setDouble(5, item.getPrice());
+            statement.setInt(6, item.getRewardPoints());
             statement.executeUpdate();
         } catch (Exception e) {
             throw new RuntimeException("Database error: " + e.getMessage());
@@ -161,7 +168,7 @@ public class ItemController {
 
     // UPDATE an existing item: validates input and updates the row.
     public boolean updateItem(int itemId, String title, String category,
-                              String condition, String priceText)
+                              String condition, String priceText, String rewardPointsText)
             throws InvalidInputException {
 
         // Validate: all fields must be filled
@@ -181,9 +188,12 @@ public class ItemController {
             throw new InvalidInputException("Price must be more than RM0.00.");
         }
 
+        // Seller-set reward points; default rule: RM1 = 1 point
+        int rewardPoints = parseRewardPoints(rewardPointsText, price);
+
         // Build the updated item object
         MarketplaceItem item = createItem(itemId, 0, title.trim(), category, condition, price,
-                "available", 0);
+                rewardPoints, "available", 0);
 
         Connection connection = null;
         PreparedStatement statement = null;
@@ -191,14 +201,15 @@ public class ItemController {
             connection = DatabaseConnection.getConnection();
 
             // SQL: update item fields by item_id
-            String sql = "UPDATE items SET title = ?, category = ?, item_condition = ?, price = ? "
-                    + "WHERE item_id = ? AND is_deleted = 0";
+            String sql = "UPDATE items SET title = ?, category = ?, item_condition = ?, price = ?, "
+                    + "reward_points = ? WHERE item_id = ? AND is_deleted = 0";
             statement = connection.prepareStatement(sql);
             statement.setString(1, item.getTitle());
             statement.setString(2, item.getCategory());
             statement.setString(3, item.getItemCondition());
             statement.setDouble(4, item.getPrice());
-            statement.setInt(5, item.getItemId());
+            statement.setInt(5, item.getRewardPoints());
+            statement.setInt(6, item.getItemId());
             statement.executeUpdate();
         } catch (Exception e) {
             throw new RuntimeException("Database error: " + e.getMessage());
@@ -260,17 +271,21 @@ public class ItemController {
         String category = resultSet.getString("category");
         String condition = resultSet.getString("item_condition");
         double price = resultSet.getDouble("price");
+        int rewardPoints = resultSet.getInt("reward_points");
         String status = resultSet.getString("status");
         int isDeleted = resultSet.getInt("is_deleted");
 
         // Decide which subclass to create based on the category
         MarketplaceItem item;
         if (category.equals("Electronics")) {
-            item = new ElectronicsItem(itemId, sellerId, title, category, condition, price, status, isDeleted);
+            item = new ElectronicsItem(itemId, sellerId, title, category, condition, price,
+                    rewardPoints, status, isDeleted);
         } else if (category.equals("Clothing")) {
-            item = new ClothingItem(itemId, sellerId, title, category, condition, price, status, isDeleted);
+            item = new ClothingItem(itemId, sellerId, title, category, condition, price,
+                    rewardPoints, status, isDeleted);
         } else {
-            item = new BookItem(itemId, sellerId, title, category, condition, price, status, isDeleted);
+            item = new BookItem(itemId, sellerId, title, category, condition, price,
+                    rewardPoints, status, isDeleted);
         }
         return item;
     }
@@ -278,14 +293,18 @@ public class ItemController {
     // Helper: creates the correct subclass object for the category.
     // This is the second place polymorphism is created.
     private MarketplaceItem createItem(int itemId, int sellerId, String title, String category,
-                                       String condition, double price, String status, int isDeleted) {
+                                       String condition, double price, int rewardPoints,
+                                       String status, int isDeleted) {
         MarketplaceItem item;
         if (category.equals("Electronics")) {
-            item = new ElectronicsItem(itemId, sellerId, title, category, condition, price, status, isDeleted);
+            item = new ElectronicsItem(itemId, sellerId, title, category, condition, price,
+                    rewardPoints, status, isDeleted);
         } else if (category.equals("Clothing")) {
-            item = new ClothingItem(itemId, sellerId, title, category, condition, price, status, isDeleted);
+            item = new ClothingItem(itemId, sellerId, title, category, condition, price,
+                    rewardPoints, status, isDeleted);
         } else {
-            item = new BookItem(itemId, sellerId, title, category, condition, price, status, isDeleted);
+            item = new BookItem(itemId, sellerId, title, category, condition, price,
+                    rewardPoints, status, isDeleted);
         }
         return item;
     }
@@ -300,5 +319,24 @@ public class ItemController {
             throw new InvalidInputException("Price must be a number, for example 45.50");
         }
         return price;
+    }
+
+    // Helper: turns the reward points text box into an int.
+    // Empty box = default rule: RM1 = 1 point (rounded down).
+    private int parseRewardPoints(String rewardPointsText, double price)
+            throws InvalidInputException {
+        if (rewardPointsText == null || rewardPointsText.trim().equals("")) {
+            return (int) price; // RM1 = 1 point default
+        }
+        int rewardPoints = 0;
+        try {
+            rewardPoints = Integer.parseInt(rewardPointsText.trim());
+        } catch (Exception e) {
+            throw new InvalidInputException("Reward points must be a whole number, for example 45.");
+        }
+        if (rewardPoints < 0) {
+            throw new InvalidInputException("Reward points cannot be negative.");
+        }
+        return rewardPoints;
     }
 }

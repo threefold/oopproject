@@ -9,8 +9,10 @@ public abstract class PhysicalItem extends MarketplaceItem {
     }
 
     public PhysicalItem(int itemId, int sellerId, String title, String category,
-                        String itemCondition, double price, String status, int isDeleted) {
-        super(itemId, sellerId, title, category, itemCondition, price, status, isDeleted);
+                        String itemCondition, double price, int rewardPoints,
+                        String status, int isDeleted) {
+        super(itemId, sellerId, title, category, itemCondition, price, rewardPoints,
+                status, isDeleted);
     }
 
     // Shared behaviour for all physical items: a condition-based bonus.

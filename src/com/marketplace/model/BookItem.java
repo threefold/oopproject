@@ -8,16 +8,16 @@ public class BookItem extends PhysicalItem {
     }
 
     public BookItem(int itemId, int sellerId, String title, String category,
-                    String itemCondition, double price, String status, int isDeleted) {
-        super(itemId, sellerId, title, category, itemCondition, price, status, isDeleted);
+                    String itemCondition, double price, int rewardPoints,
+                    String status, int isDeleted) {
+        super(itemId, sellerId, title, category, itemCondition, price, rewardPoints,
+                status, isDeleted);
     }
 
-    // Overridden from the abstract parent: books give 1 point per RM1.00
-    // plus a flat 20 bonus points (the "education" bonus).
+    // Overridden from the abstract parent: the seller sets the reward points
+    // (base rule RM1 = 1 point), books add the condition bonus on top.
     @Override
     public int calculateRewardPoints() {
-        // Book bonus: 1 point per RM1.00 spent + flat 20 points
-        int basePoints = (int) getPrice();
-        return basePoints + 20 + conditionBonus();
+        return getRewardPoints() + conditionBonus();
     }
 }

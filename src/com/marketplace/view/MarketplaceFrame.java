@@ -52,10 +52,12 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
     private JComboBox<String> categoryFormCombo;
     private JComboBox<String> conditionCombo;
     private JTextField priceField;
+    private JTextField rewardPointsField;  // seller sets how many points the item gives
     private JButton addButton;
     private JButton updateButton;
     private JButton deleteButton;   // soft delete
     private JButton clearButton;
+    private JButton logoutButton;   // back to the login window
 
     public MarketplaceFrame(User user) {
         this.loginUser = user;
@@ -74,6 +76,9 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         profileButton = new JButton("My Profile");
         profileButton.addActionListener(this);
         topPanel.add(profileButton);
+        logoutButton = new JButton("Logout");
+        logoutButton.addActionListener(this);
+        topPanel.add(logoutButton);
         add(topPanel, BorderLayout.NORTH);
 
         // ---------- CENTER: tabs depend on the role ----------
@@ -144,7 +149,7 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
 
         // ---------- top: input form ----------
-        JPanel formPanel = new JPanel(new GridLayout(4, 2, 5, 5));
+        JPanel formPanel = new JPanel(new GridLayout(5, 2, 5, 5));
         formPanel.add(new JLabel("Title:"));
         titleField = new JTextField();
         formPanel.add(titleField);
@@ -160,10 +165,14 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         formPanel.add(new JLabel("Price (RM):"));
         priceField = new JTextField();
         formPanel.add(priceField);
+
+        formPanel.add(new JLabel("Reward Points (blank = RM1 = 1pt):"));
+        rewardPointsField = new JTextField();
+        formPanel.add(rewardPointsField);
         panel.add(formPanel, BorderLayout.NORTH);
 
         // ---------- middle: my items table ----------
-        String[] columns = { "ID", "Title", "Category", "Condition", "Price (RM)", "Status" };
+        String[] columns = { "ID", "Title", "Category", "Condition", "Price (RM)", "Reward Points", "Status" };
         myListingsTableModel = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -189,13 +198,11 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         bottomPanel.add(clearButton);
         panel.add(bottomPanel, BorderLayout.SOUTH);
 
-        // Double-click a row to load it into the form for updating
+        // Clicking (or double-clicking) a row loads it into the form for updating
         myListingsTable.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
-                if (e.getClickCount() == 2) {
-                    loadSelectedIntoForm();
-                }
+                loadSelectedIntoForm();
             }
         });
 
@@ -224,6 +231,8 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
             doSoftDeleteListing();
         } else if (e.getSource() == clearButton) {
             clearForm();
+        } else if (e.getSource() == logoutButton) {
+            doLogout();
         }
     }
 
@@ -291,10 +300,11 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
             String category = (String) categoryFormCombo.getSelectedItem();
             String condition = (String) conditionCombo.getSelectedItem();
             String priceText = priceField.getText();
+            String rewardPointsText = rewardPointsField.getText();
 
             // Controller validates input and does the INSERT
             boolean success = itemController.addItem(loginUser.getUserId(), title,
-                    category, condition, priceText);
+                    category, condition, priceText, rewardPointsText);
 
             if (success) {
                 JOptionPane.showMessageDialog(this, "Listing added successfully!",
@@ -332,10 +342,11 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
             String category = (String) categoryFormCombo.getSelectedItem();
             String condition = (String) conditionCombo.getSelectedItem();
             String priceText = priceField.getText();
+            String rewardPointsText = rewardPointsField.getText();
 
             // Controller validates input and does the UPDATE
             boolean success = itemController.updateItem(itemId, title, category,
-                    condition, priceText);
+                    condition, priceText, rewardPointsText);
 
             if (success) {
                 JOptionPane.showMessageDialog(this, "Listing updated successfully!",
@@ -389,7 +400,7 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         }
     }
 
-    // Double-click row loads its values into the update form
+    // Clicking a row loads its values into the update form (autofill)
     private void loadSelectedIntoForm() {
         int selectedRow = myListingsTable.getSelectedRow();
         if (selectedRow == -1) {
@@ -400,17 +411,20 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         String category = (String) myListingsTableModel.getValueAt(selectedRow, 2);
         String condition = (String) myListingsTableModel.getValueAt(selectedRow, 3);
         String price = (String) myListingsTableModel.getValueAt(selectedRow, 4);
+        Object rewardPoints = myListingsTableModel.getValueAt(selectedRow, 5);
 
         titleField.setText(title);
         categoryFormCombo.setSelectedItem(category);
         conditionCombo.setSelectedItem(condition);
         priceField.setText(price);
+        rewardPointsField.setText(String.valueOf(rewardPoints));
     }
 
     // Clears the listing form
     private void clearForm() {
         titleField.setText("");
         priceField.setText("");
+        rewardPointsField.setText("");
         categoryFormCombo.setSelectedIndex(0);
         conditionCombo.setSelectedIndex(0);
     }
@@ -429,8 +443,20 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
             MarketplaceItem item = itemList.get(i);
             Object[] row = { item.getItemId(), item.getTitle(), item.getCategory(),
                     item.getItemCondition(), String.format("%.2f", item.getPrice()),
-                    item.getStatus() };
+                    item.calculateRewardPoints(), item.getStatus() };
             myListingsTableModel.addRow(row);
         }
+    }
+
+    // LOGOUT button: close the marketplace and go back to the login window
+    private void doLogout() {
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Log out and return to the login screen?",
+                "Confirm Logout", JOptionPane.YES_NO_OPTION);
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+        dispose();
+        new LoginFrame().setVisible(true);
     }
 }

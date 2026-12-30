@@ -12,6 +12,7 @@ public abstract class MarketplaceItem {
     private String category;       // "Electronics", "Clothing" or "Books"
     private String itemCondition;  // "New", "Like New", "Used" or "Worn"
     private double price;
+    private int rewardPoints;     // seller decides: RM1 = 1 point (default)
     private String status;         // "available" or "sold"
     private int isDeleted;         // 0 = active, 1 = soft-deleted
 
@@ -23,26 +24,38 @@ public abstract class MarketplaceItem {
         this.category = "";
         this.itemCondition = "";
         this.price = 0.0;
+        this.rewardPoints = 0;
         this.status = "available";
         this.isDeleted = 0;
     }
 
     // Parameterized constructor
     public MarketplaceItem(int itemId, int sellerId, String title, String category,
-                           String itemCondition, double price, String status, int isDeleted) {
+                           String itemCondition, double price, int rewardPoints,
+                           String status, int isDeleted) {
         this.itemId = itemId;
         this.sellerId = sellerId;
         this.title = title;
         this.category = category;
         this.itemCondition = itemCondition;
         this.price = price;
+        this.rewardPoints = rewardPoints;
         this.status = status;
         this.isDeleted = isDeleted;
     }
 
     // Abstract method: every subclass MUST override this
-    // (each item category gives a different number of reward points)
+    // (the base rule is RM1 = 1 point; subclasses can still add their own bonus)
     public abstract int calculateRewardPoints();
+
+    // The seller-set reward points for this item (default rule: RM1 = 1 point)
+    public int getRewardPoints() {
+        return rewardPoints;
+    }
+
+    public void setRewardPoints(int rewardPoints) {
+        this.rewardPoints = rewardPoints;
+    }
 
     // Overloaded helper (method overloading): same method name, different parameters.
     // Version 1: calculate points from a given price (used by CheckoutFrame live preview)

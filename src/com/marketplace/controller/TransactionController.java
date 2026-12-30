@@ -164,6 +164,53 @@ public class TransactionController {
         return transaction;
     }
 
+    // TOP UP: the buyer adds points to their own balance (RM1 = 1 point).
+    // Returns the new balance so the GUI can refresh its labels.
+    public int topUpPoints(User buyer, String amountText) throws InvalidInputException {
+
+        // Role rule: only buyers hold a points balance
+        if (!buyer.getRole().equals("buyer")) {
+            throw new InvalidInputException("Only buyer accounts can top up points.");
+        }
+
+        // Validate: the amount must be a positive number
+        double amountRm = 0.0;
+        try {
+            amountRm = Double.parseDouble(amountText.trim());
+        } catch (Exception e) {
+            throw new InvalidInputException("Top-up amount must be a number, for example 50.00");
+        }
+        if (amountRm <= 0) {
+            throw new InvalidInputException("Top-up amount must be more than RM0.00.");
+        }
+
+        // Base rule: RM1 = 1 point (rounded down)
+        int pointsToAdd = (int) amountRm;
+        if (pointsToAdd <= 0) {
+            throw new InvalidInputException("RM1.00 gives 1 point, so the amount is too small.");
+        }
+
+        // Update the balance in the database
+        if (!authController.updateUserPoints(buyer.getUserId(), pointsToAdd)) {
+            throw new RuntimeException("Could not save the top-up. Is the database running?");
+        }
+
+        // Write a reward log so the top-up shows in the points history
+        // (tx_id is NULL because a top-up is not a purchase)
+        String now = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
+                .format(new Timestamp(System.currentTimeMillis()));
+        RewardLog log = new RewardLog(0, buyer.getUserId(), 0,
+                pointsToAdd, "Top-up: RM" + String.format("%.2f", amountRm), now);
+        insertRewardLogNullTx(log);
+
+        // Refresh the buyer object so the GUI shows the new balance
+        User freshBuyer = authController.findUserById(buyer.getUserId());
+        if (freshBuyer != null) {
+            buyer.setPointsBalance(freshBuyer.getPointsBalance());
+        }
+        return buyer.getPointsBalance();
+    }
+
     // View all past transactions of one buyer (newest first, active only)
     public ArrayList<Transaction> getMyTransactions(int buyerId) {
         ArrayList<Transaction> transactionList = new ArrayList<Transaction>();
@@ -284,8 +331,7 @@ public class TransactionController {
     }
 
     // INSERT: record one point change (positive = earned, negative = redeemed)
-    private boolean insertRewardLog(RewardLog log) {
-        boolean success = false;
+    private boolean insertRewardLog(RewardLog log) {        boolean success = false;
         Connection connection = null;
         PreparedStatement statement = null;
         try {
@@ -304,6 +350,31 @@ public class TransactionController {
             success = true;
         } catch (Exception e) {
             System.out.println("TransactionController.insertRewardLog error: " + e.getMessage());
+        } finally {
+            DatabaseConnection.close(connection, statement, null);
+        }
+        return success;
+    }
+
+    // INSERT a reward log with tx_id = NULL (used for top-ups, which are
+    // not linked to any purchase transaction).
+    private boolean insertRewardLogNullTx(RewardLog log) {
+        boolean success = false;
+        Connection connection = null;
+        PreparedStatement statement = null;
+        try {
+            connection = DatabaseConnection.getConnection();
+            String sql = "INSERT INTO reward_logs (user_id, tx_id, change_amount, reason, created_at) "
+                    + "VALUES (?, NULL, ?, ?, ?)";
+            statement = connection.prepareStatement(sql);
+            statement.setInt(1, log.getUserId());
+            statement.setInt(2, log.getChangeAmount());
+            statement.setString(3, log.getReason());
+            statement.setString(4, log.getCreatedAt());
+            statement.executeUpdate();
+            success = true;
+        } catch (Exception e) {
+            System.out.println("TransactionController.insertRewardLogNullTx error: " + e.getMessage());
         } finally {
             DatabaseConnection.close(connection, statement, null);
         }

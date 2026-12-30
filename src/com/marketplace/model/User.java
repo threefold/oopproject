@@ -92,9 +92,13 @@ public class User implements Rewardable {
         this.isDeleted = isDeleted;
     }
 
-    // Implemented from the Rewardable interface
+    // Implemented from the Rewardable interface.
+    // Sellers do not earn/spend points, so the balance only shows for buyers.
     @Override
     public String displaySummary() {
+        if (role.equals("seller")) {
+            return name + " (" + email + ") | Role: " + role;
+        }
         return name + " (" + email + ") | Role: " + role
                 + " | Points: " + pointsBalance;
     }

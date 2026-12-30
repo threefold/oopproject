@@ -47,6 +47,8 @@ public class ProfileFrame extends JFrame implements ActionListener {
     private JPasswordField passwordField;
     private JButton saveButton;
     private JButton deactivateButton;
+    private JButton topUpButton;        // buyers only: add points to the balance
+    private JTextField topUpField;      // how much money (RM) to top up
 
     // ---------- History tab ----------
     private JTable rewardLogTable;
@@ -106,7 +108,25 @@ public class ProfileFrame extends JFrame implements ActionListener {
         deactivateButton.addActionListener(this);
         buttonPanel.add(saveButton);
         buttonPanel.add(deactivateButton);
-        panel.add(buttonPanel, BorderLayout.SOUTH);
+
+        // ---------- top-up row: buyers only (sellers do not use points) ----------
+        if (loginUser.getRole().equals("buyer")) {
+            JPanel topUpPanel = new JPanel(new FlowLayout());
+            topUpPanel.add(new JLabel("Top up (RM1 = 1 point): RM"));
+            topUpField = new JTextField(8);
+            topUpPanel.add(topUpField);
+            topUpButton = new JButton("Top Up Points");
+            topUpButton.addActionListener(this);
+            topUpPanel.add(topUpButton);
+
+            // Two south panels stacked: buttons on top, top-up below
+            JPanel southPanel = new JPanel(new GridLayout(2, 1));
+            southPanel.add(buttonPanel);
+            southPanel.add(topUpPanel);
+            panel.add(southPanel, BorderLayout.SOUTH);
+        } else {
+            panel.add(buttonPanel, BorderLayout.SOUTH);
+        }
 
         return panel;
     }
@@ -154,6 +174,29 @@ public class ProfileFrame extends JFrame implements ActionListener {
             doSaveProfile();
         } else if (e.getSource() == deactivateButton) {
             doDeactivate();
+        } else if (e.getSource() == topUpButton) {
+            doTopUp();
+        }
+    }
+
+    // TOP UP button: add points to the buyer's balance (RM1 = 1 point)
+    private void doTopUp() {
+        try {
+            int newBalance = transactionController.topUpPoints(loginUser, topUpField.getText());
+
+            loginUser.setPointsBalance(newBalance);
+            infoLabel.setText(loginUser.displaySummary());
+            topUpField.setText("");
+
+            JOptionPane.showMessageDialog(this,
+                    "Top-up successful! Your new balance is " + newBalance + " points.",
+                    "Top Up Success", JOptionPane.INFORMATION_MESSAGE);
+        } catch (InvalidInputException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Invalid Input", JOptionPane.WARNING_MESSAGE);
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 

@@ -1,9 +1,9 @@
 package com.marketplace;
 
-import com.marketplace.view.LoginFrame;
+import com.marketplace.view.LaunchFrame;
 
 // Main class: the entry point of the Pre-Loved Marketplace System.
-// It only opens the LoginFrame; everything else opens from there.
+// It only opens the LaunchFrame where the user picks Login or Register.
 public class Main {
 
     public static void main(String[] args) {
@@ -11,7 +11,7 @@ public class Main {
         javax.swing.SwingUtilities.invokeLater(new Runnable() {
             @Override
             public void run() {
-                new LoginFrame().setVisible(true);
+                new LaunchFrame().setVisible(true);
             }
         });
     }

@@ -173,6 +173,11 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         formPanel.add(rewardPointsField);
         panel.add(formPanel, BorderLayout.NORTH);
 
+        // Enter in any listing text field acts like clicking Add Listing
+        titleField.addActionListener(this);
+        priceField.addActionListener(this);
+        rewardPointsField.addActionListener(this);
+
         // ---------- middle: my items table ----------
         String[] columns = { "ID", "Title", "Category", "Condition", "Price (RM)", "Reward Points", "Status" };
         myListingsTableModel = new DefaultTableModel(columns, 0) {
@@ -220,12 +225,20 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
             doBuy();
         } else if (e.getSource() == profileButton) {
             // Open the profile window (user object may have new points)
-            User fresh = authController.findUserById(loginUser.getUserId());
-            if (fresh != null) {
-                loginUser = fresh;
-            }
-            new ProfileFrame(loginUser, this).setVisible(true);
-        } else if (e.getSource() == addButton) {
+            refreshLoginUser();
+            ProfileFrame profile = new ProfileFrame(loginUser, this);
+            // When the profile window closes, refresh the top bar: the buyer
+            // may have topped up the balance or saved profile changes
+            profile.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override
+                public void windowClosed(java.awt.event.WindowEvent e) {
+                    refreshWelcomeBar();
+                }
+            });
+            profile.setVisible(true);
+            refreshWelcomeBar();
+        } else if (e.getSource() == addButton || e.getSource() == titleField
+                || e.getSource() == priceField || e.getSource() == rewardPointsField) {
             doAddListing();
         } else if (e.getSource() == updateButton) {
             doUpdateListing();
@@ -239,6 +252,20 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
     }
 
     // ---------- MARKETPLACE ACTIONS ----------
+
+    // Reload the login user from the database so points/balance are current
+    private void refreshLoginUser() {
+        User fresh = authController.findUserById(loginUser.getUserId());
+        if (fresh != null) {
+            loginUser = fresh;
+        }
+    }
+
+    // Re-render the welcome bar with the user's latest points + balance
+    private void refreshWelcomeBar() {
+        refreshLoginUser();
+        welcomeLabel.setText("Logged in: " + loginUser.displaySummary());
+    }
 
     // Fills the marketplace table using the current keyword + category filter.
     // All rows come from searchItems() which already hides is_deleted = 1.
@@ -285,21 +312,14 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         }
 
         // Open checkout; pass a refreshed copy of the login user (points may have changed)
-        User fresh = authController.findUserById(loginUser.getUserId());
-        if (fresh != null) {
-            loginUser = fresh;
-        }
+        refreshLoginUser();
         CheckoutFrame checkout = new CheckoutFrame(loginUser, item);
         // When checkout closes, refresh the top bar: the purchase may have
         // changed the buyer's points and money balance
         checkout.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override
             public void windowClosed(java.awt.event.WindowEvent e) {
-                User updated = authController.findUserById(loginUser.getUserId());
-                if (updated != null) {
-                    loginUser = updated;
-                }
-                welcomeLabel.setText("Logged in: " + loginUser.displaySummary());
+                refreshWelcomeBar();
                 refreshMarketTable();
             }
         });

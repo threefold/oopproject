@@ -47,8 +47,6 @@ public class ProfileFrame extends JFrame implements ActionListener {
     private JPasswordField passwordField;
     private JButton saveButton;
     private JButton deactivateButton;
-    private JButton topUpButton;        // buyers only: add points to the balance
-    private JTextField topUpField;      // how much money (RM) to top up
     private JButton topUpBalanceButton; // buyers only: add money to the balance
     private JTextField topUpBalanceField; // how much money (RM) to add
 
@@ -111,16 +109,14 @@ public class ProfileFrame extends JFrame implements ActionListener {
         buttonPanel.add(saveButton);
         buttonPanel.add(deactivateButton);
 
-        // ---------- top-up rows: buyers only (sellers do not use points/balance) ----------
-        if (loginUser.getRole().equals("buyer")) {
-            JPanel topUpPanel = new JPanel(new FlowLayout());
-            topUpPanel.add(new JLabel("Top up points (RM1 = 1 point): RM"));
-            topUpField = new JTextField(8);
-            topUpPanel.add(topUpField);
-            topUpButton = new JButton("Top Up Points");
-            topUpButton.addActionListener(this);
-            topUpPanel.add(topUpButton);
+        // Enter in the profile form saves the changes
+        nameField.addActionListener(this);
+        emailField.addActionListener(this);
+        passwordField.addActionListener(this);
+        getRootPane().setDefaultButton(saveButton);
 
+        // ---------- top-up row: buyers only (sellers do not use points/balance) ----------
+        if (loginUser.getRole().equals("buyer")) {
             JPanel balancePanel = new JPanel(new FlowLayout());
             balancePanel.add(new JLabel("Top up balance (any amount > RM1): RM"));
             topUpBalanceField = new JTextField(8);
@@ -128,11 +124,12 @@ public class ProfileFrame extends JFrame implements ActionListener {
             topUpBalanceButton = new JButton("Top Up Balance");
             topUpBalanceButton.addActionListener(this);
             balancePanel.add(topUpBalanceButton);
+            // Enter in the top-up field acts like clicking Top Up Balance
+            topUpBalanceField.addActionListener(this);
 
-            // Three south panels stacked: buttons, points top-up, balance top-up
-            JPanel southPanel = new JPanel(new GridLayout(3, 1));
+            // Two south panels stacked: buttons + balance top-up
+            JPanel southPanel = new JPanel(new GridLayout(2, 1));
             southPanel.add(buttonPanel);
-            southPanel.add(topUpPanel);
             southPanel.add(balancePanel);
             panel.add(southPanel, BorderLayout.SOUTH);
         } else {
@@ -178,38 +175,16 @@ public class ProfileFrame extends JFrame implements ActionListener {
         return panel;
     }
 
-    // Button actions
+    // Button + Enter-key actions
     @Override
     public void actionPerformed(ActionEvent e) {
-        if (e.getSource() == saveButton) {
+        if (e.getSource() == saveButton || e.getSource() == nameField
+                || e.getSource() == emailField || e.getSource() == passwordField) {
             doSaveProfile();
         } else if (e.getSource() == deactivateButton) {
             doDeactivate();
-        } else if (e.getSource() == topUpButton) {
-            doTopUp();
-        } else if (e.getSource() == topUpBalanceButton) {
+        } else if (e.getSource() == topUpBalanceButton || e.getSource() == topUpBalanceField) {
             doTopUpBalance();
-        }
-    }
-
-    // TOP UP button: add points to the buyer's balance (RM1 = 1 point)
-    private void doTopUp() {
-        try {
-            int newBalance = transactionController.topUpPoints(loginUser, topUpField.getText());
-
-            loginUser.setPointsBalance(newBalance);
-            infoLabel.setText(loginUser.displaySummary());
-            topUpField.setText("");
-
-            JOptionPane.showMessageDialog(this,
-                    "Top-up successful! Your new balance is " + newBalance + " points.",
-                    "Top Up Success", JOptionPane.INFORMATION_MESSAGE);
-        } catch (InvalidInputException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(),
-                    "Invalid Input", JOptionPane.WARNING_MESSAGE);
-        } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(),
-                    "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 

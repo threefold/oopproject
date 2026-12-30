@@ -104,6 +104,9 @@ public class LoginFrame extends JFrame implements ActionListener {
         backButton.addActionListener(this);
         buttonPanel.add(backButton);
         add(buttonPanel, BorderLayout.SOUTH);
+
+        // Enter in any field triggers the primary action (login or register)
+        getRootPane().setDefaultButton(registerMode ? registerButton : loginButton);
     }
 
     // Button actions: works for ALL buttons (standard ActionListener pattern)

@@ -76,7 +76,7 @@ public class CheckoutFrame extends JFrame implements ActionListener {
         JPanel centerPanel = new JPanel(new GridLayout(4, 2, 5, 5));
         centerPanel.add(new JLabel("Points to redeem:"));
         pointsField = new JTextField("0");
-        pointsField.addActionListener(this); // recalculates on Enter too
+        pointsField.addActionListener(this); // Enter confirms the purchase
         pointsField.getDocument().addDocumentListener(new DocumentListener() {
             // Recalculate on every keystroke so the labels update live
             public void insertUpdate(DocumentEvent e) { updateLiveCalculation(); }
@@ -113,19 +113,20 @@ public class CheckoutFrame extends JFrame implements ActionListener {
         buttonPanel.add(topUpButton);
         buttonPanel.add(exportButton);
         add(buttonPanel, BorderLayout.SOUTH);
+
+        // Enter in the points field acts like clicking Confirm Purchase
+        getRootPane().setDefaultButton(confirmButton);
     }
 
     // Button + Enter-key actions
     @Override
     public void actionPerformed(ActionEvent e) {
-        if (e.getSource() == confirmButton) {
+        if (e.getSource() == confirmButton || e.getSource() == pointsField) {
             doConfirmPurchase();
         } else if (e.getSource() == topUpButton) {
             doTopUpBalance();
         } else if (e.getSource() == exportButton) {
             doExportReceipt();
-        } else if (e.getSource() == pointsField) {
-            updateLiveCalculation();
         }
     }
 

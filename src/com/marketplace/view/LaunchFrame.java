@@ -46,6 +46,9 @@ public class LaunchFrame extends JFrame implements ActionListener {
         JPanel bottomPanel = new JPanel(new FlowLayout());
         bottomPanel.add(buttonPanel);
         add(bottomPanel, BorderLayout.SOUTH);
+
+        // Enter acts like clicking the Login button
+        getRootPane().setDefaultButton(loginButton);
     }
 
     @Override

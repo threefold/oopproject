@@ -30,7 +30,7 @@ controller).
 
 ## Requirements
 
-- JDK 8 or newer
+- JDK 17 or newer (compiled with `--release 17`, so any Java 17+ runs it)
 - XAMPP (MySQL) running on `localhost:3306`
 - Jars in `lib/`: `mysql-connector-j-8.4.0.jar`, `openpdf-1.3.43.jar`
 
@@ -39,11 +39,14 @@ controller).
 1. Start MySQL in XAMPP.
 2. In phpMyAdmin, open the **SQL** tab and paste the whole of
    `database/myoop.sql`, then press **Go**.
-3. Open this project in Eclipse (or compile manually):
-   `javac -encoding UTF-8 -cp "lib/mysql-connector-j-8.4.0.jar;lib/openpdf-1.3.43.jar" -d bin src/com/marketplace/**/*.java`
-4. Run `com.marketplace.Main`.
+3. Double-click `run.bat` — it compiles the project and starts the app.
+   No Eclipse needed.
 
 If your MySQL credentials differ, edit `DatabaseConnection.java`.
+
+`run.bat` always recompiles with `--release 17` before running, so the
+"UnsupportedClassVersionError / class file version 71.0" error (older Java
+runtime + newer compiled classes) cannot happen.
 
 ## Demo accounts (password `1234`)
 

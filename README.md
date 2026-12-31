@@ -10,7 +10,7 @@ controller).
 ## Roles
 
 - **Seller (shop staff)** — sees the "My Listings" tab only: add, update and
-  soft-delete the shop's items. Sellers cannot buy.
+  soft-delete and restore the shop's items. Sellers cannot buy.
 - **Buyer (customer)** — sees the "Marketplace" tab only: search items and
   buy them with reward-point redemption. Buyers cannot create listings.
 
@@ -18,7 +18,7 @@ controller).
 
 - **Login & registration** — buyer and seller roles (each sees only its own tab), soft-deleted accounts cannot log in
 - **Marketplace tab** — search items by keyword + category, buy with reward-point redemption
-- **My Listings tab** — add / update / soft-delete your own items (double-click a row to edit)
+- **My Listings tab** — add / update / soft-delete / restore your own items (double-click a row to edit)
 - **Checkout** — live price preview while typing, points = discount (1 point = RM0.10),
   payment is taken from the buyer's money balance
 - **Balance** — buyer's money balance (RM) shown in checkout and profile; top up with
@@ -27,6 +27,7 @@ controller).
   full points history in `reward_logs`
 - **Profile** — update name/email/password, deactivate account (soft delete), top up points and balance
 - **PDF receipt** — exported per purchase via OpenPDF (`receipt_<tx_id>.pdf`)
+- **Sales report** - 
 
 ## Requirements
 

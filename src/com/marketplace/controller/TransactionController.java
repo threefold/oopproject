@@ -180,7 +180,6 @@ public class TransactionController {
         // Reward log 2: points earned from the purchase (positive change)
         insertRewardLog(new RewardLog(0, buyer.getUserId(), newTxId,
                 pointsEarned, "Points earned from purchase", now));
-
         // Refresh the buyer object so the GUI shows the NEW points AND balance
         User afterBuyer = authController.findUserById(buyer.getUserId());
         if (afterBuyer != null) {
@@ -331,8 +330,8 @@ public class TransactionController {
                 salesList, totalItemsSold, totalEarnings);
     }
 
-    // VIEW: reward log history of the logged-in user (1 user -> many logs)
-    public ArrayList<RewardLog> getRewardLogs(int userId) {
+    // VIEW: reward log history of the logged-in buyer (1 buyer -> many logs)
+    public ArrayList<RewardLog> getRewardLogs(int buyerId) {
         ArrayList<RewardLog> logList = new ArrayList<RewardLog>();
         Connection connection = null;
         PreparedStatement statement = null;
@@ -340,16 +339,16 @@ public class TransactionController {
         try {
             connection = DatabaseConnection.getConnection();
 
-            // SQL: every point change for this user, newest first
-            String sql = "SELECT * FROM reward_logs WHERE user_id = ? ORDER BY log_id DESC";
+            // SQL: every point change for this buyer, newest first
+            String sql = "SELECT * FROM reward_logs WHERE buyer_id = ? ORDER BY log_id DESC";
             statement = connection.prepareStatement(sql);
-            statement.setInt(1, userId);
+            statement.setInt(1, buyerId);
             resultSet = statement.executeQuery();
 
             while (resultSet.next()) {
                 RewardLog log = new RewardLog();
                 log.setLogId(resultSet.getInt("log_id"));
-                log.setUserId(resultSet.getInt("user_id"));
+                log.setBuyerId(resultSet.getInt("buyer_id"));
                 log.setTxId(resultSet.getInt("tx_id"));
                 log.setChangeAmount(resultSet.getInt("change_amount"));
                 log.setReason(resultSet.getString("reason"));
@@ -412,10 +411,10 @@ public class TransactionController {
             connection = DatabaseConnection.getConnection();
 
             // SQL: insert the reward log row
-            String sql = "INSERT INTO reward_logs (user_id, tx_id, change_amount, reason, created_at) "
+            String sql = "INSERT INTO reward_logs (buyer_id, tx_id, change_amount, reason, created_at) "
                     + "VALUES (?, ?, ?, ?, ?)";
             statement = connection.prepareStatement(sql);
-            statement.setInt(1, log.getUserId());
+            statement.setInt(1, log.getBuyerId());
             statement.setInt(2, log.getTxId());
             statement.setInt(3, log.getChangeAmount());
             statement.setString(4, log.getReason());

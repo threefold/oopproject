@@ -1,11 +1,11 @@
 package com.marketplace.model;
 
 // Model class: represents one row of the "reward_logs" table.
-// One User can have many RewardLogs (1-to-many relationship).
+// One buyer can have many RewardLogs (1-to-many relationship).
 public class RewardLog {
 
     private int logId;
-    private int userId;
+    private int buyerId;       // FK: which buyer's points changed (references users.user_id)
     private int txId;          // 0 when the change did not come from a purchase
     private int changeAmount;  // positive = earned, negative = redeemed
     private String reason;
@@ -14,7 +14,7 @@ public class RewardLog {
     // Default no-arg constructor (constructor overloading)
     public RewardLog() {
         this.logId = 0;
-        this.userId = 0;
+        this.buyerId = 0;
         this.txId = 0;
         this.changeAmount = 0;
         this.reason = "";
@@ -22,10 +22,10 @@ public class RewardLog {
     }
 
     // Parameterized constructor
-    public RewardLog(int logId, int userId, int txId, int changeAmount,
+    public RewardLog(int logId, int buyerId, int txId, int changeAmount,
                      String reason, String createdAt) {
         this.logId = logId;
-        this.userId = userId;
+        this.buyerId = buyerId;
         this.txId = txId;
         this.changeAmount = changeAmount;
         this.reason = reason;
@@ -41,12 +41,12 @@ public class RewardLog {
         this.logId = logId;
     }
 
-    public int getUserId() {
-        return userId;
+    public int getBuyerId() {
+        return buyerId;
     }
 
-    public void setUserId(int userId) {
-        this.userId = userId;
+    public void setBuyerId(int buyerId) {
+        this.buyerId = buyerId;
     }
 
     public int getTxId() {

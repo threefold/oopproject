@@ -270,7 +270,8 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
     // Fills the marketplace table using the current keyword + category filter.
     // All rows come from searchItems() which already hides is_deleted = 1.
     // No-op for sellers: their window has no marketplace tab.
-    private void refreshMarketTable() {
+    // Public so ProfileFrame can refresh it after a restore.
+    public void refreshMarketTable() {
         if (marketTable == null) {
             return;
         }
@@ -467,7 +468,8 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
 
     // Fills the "My Listings" table (own items only).
     // No-op for buyers: their window has no listings tab.
-    private void refreshMyListingsTable() {
+    // Public so ProfileFrame can refresh it after a restore.
+    public void refreshMyListingsTable() {
         if (myListingsTable == null) {
             return;
         }

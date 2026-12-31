@@ -86,6 +86,54 @@ public class ItemController {
         return itemList;
     }
 
+    // Load the soft-deleted items of one seller (used by the
+    // "My Deleted Listings" table in the seller's History tab).
+    // Same as getMyItems but with the is_deleted filter flipped.
+    public ArrayList<MarketplaceItem> getDeletedItems(int sellerId) {
+        ArrayList<MarketplaceItem> itemList = new ArrayList<MarketplaceItem>();
+        Connection connection = null;
+        PreparedStatement statement = null;
+        ResultSet resultSet = null;
+        try {
+            connection = DatabaseConnection.getConnection();
+            String sql = "SELECT * FROM items WHERE seller_id = ? AND is_deleted = 1 ORDER BY item_id DESC";
+            statement = connection.prepareStatement(sql);
+            statement.setInt(1, sellerId);
+            resultSet = statement.executeQuery();
+            while (resultSet.next()) {
+                itemList.add(readItem(resultSet));
+            }
+        } catch (Exception e) {
+            System.out.println("ItemController.getDeletedItems error: " + e.getMessage());
+        } finally {
+            DatabaseConnection.close(connection, statement, resultSet);
+        }
+        return itemList;
+    }
+
+    // RESTORE a soft-deleted listing: flips is_deleted back to 0.
+    // This is the inverse of softDeleteItem (same UPDATE, flag set back to 0).
+    // The status column is NOT changed: an available item returns to the
+    // marketplace, a sold item stays sold (still hidden from buyers).
+    public boolean restoreItem(int itemId) {
+        boolean success = false;
+        Connection connection = null;
+        PreparedStatement statement = null;
+        try {
+            connection = DatabaseConnection.getConnection();
+            String sql = "UPDATE items SET is_deleted = 0 WHERE item_id = ?";
+            statement = connection.prepareStatement(sql);
+            statement.setInt(1, itemId);
+            statement.executeUpdate();
+            success = true;
+        } catch (Exception e) {
+            System.out.println("ItemController.restoreItem error: " + e.getMessage());
+        } finally {
+            DatabaseConnection.close(connection, statement, null);
+        }
+        return success;
+    }
+
     // Load one item by id (used when the CheckoutFrame opens)
     public MarketplaceItem getItem(int itemId) {
         MarketplaceItem item = null;

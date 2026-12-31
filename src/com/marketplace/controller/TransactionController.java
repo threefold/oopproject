@@ -17,6 +17,7 @@ import com.marketplace.model.RewardLog;
 import com.marketplace.model.Transaction;
 import com.marketplace.model.User;
 import com.marketplace.util.ReceiptPdfGenerator;
+import com.marketplace.util.SalesReportPdfGenerator;
 
 // Controller: handles the whole checkout / purchase flow.
 // It validates input, does the points maths, saves the transaction,
@@ -269,10 +270,65 @@ public class TransactionController {
         return transactionList;
     }
 
+    // SELLER SALES HISTORY: every transaction where the sold item belongs
+    // to this seller (who bought my products + when + how much was paid).
+    // Uses a 3-table join: transactions + items (my items) + users (buyer name).
+    public ArrayList<Transaction> getMySales(int sellerId) {
+        ArrayList<Transaction> salesList = new ArrayList<Transaction>();
+        Connection connection = null;
+        PreparedStatement statement = null;
+        ResultSet resultSet = null;
+        try {
+            connection = DatabaseConnection.getConnection();
+
+            // SQL: join items to filter by this seller and get the item title,
+            // join users to get the buyer's name for display
+            String sql = "SELECT t.*, i.title AS item_title, u.name AS buyer_name "
+                    + "FROM transactions t "
+                    + "JOIN items i ON t.item_id = i.item_id "
+                    + "JOIN users u ON t.buyer_id = u.user_id "
+                    + "WHERE i.seller_id = ? AND t.is_deleted = 0 "
+                    + "ORDER BY t.tx_id DESC";
+            statement = connection.prepareStatement(sql);
+            statement.setInt(1, sellerId);
+            resultSet = statement.executeQuery();
+
+            while (resultSet.next()) {
+                Transaction transaction = new Transaction();
+                transaction.setTxId(resultSet.getInt("tx_id"));
+                transaction.setBuyerId(resultSet.getInt("buyer_id"));
+                transaction.setItemId(resultSet.getInt("item_id"));
+                transaction.setOriginalPrice(resultSet.getDouble("original_price"));
+                transaction.setPointsRedeemed(resultSet.getInt("points_redeemed"));
+                transaction.setDiscountAmount(resultSet.getDouble("discount_amount"));
+                transaction.setFinalPrice(resultSet.getDouble("final_price"));
+                transaction.setPointsEarned(resultSet.getInt("points_earned"));
+                transaction.setTxDate(resultSet.getString("tx_date"));
+                transaction.setIsDeleted(resultSet.getInt("is_deleted"));
+                transaction.setTxTitle(resultSet.getString("item_title"));
+                transaction.setBuyerName(resultSet.getString("buyer_name"));
+                salesList.add(transaction);
+            }
+        } catch (Exception e) {
+            System.out.println("TransactionController.getMySales error: " + e.getMessage());
+        } finally {
+            DatabaseConnection.close(connection, statement, resultSet);
+        }
+        return salesList;
+    }
+
     // Export the PDF receipt for a saved transaction
     public String exportReceipt(Transaction transaction, String buyerName) {
         ReceiptPdfGenerator generator = new ReceiptPdfGenerator();
         return generator.generateReceipt(transaction, buyerName);
+    }
+
+    // Export the seller's sales report PDF (all their sales + summary)
+    public String exportSalesReport(int sellerId, String sellerName,
+            ArrayList<Transaction> salesList, int totalItemsSold, double totalEarnings) {
+        SalesReportPdfGenerator generator = new SalesReportPdfGenerator();
+        return generator.generateSalesReport(sellerId, sellerName,
+                salesList, totalItemsSold, totalEarnings);
     }
 
     // VIEW: reward log history of the logged-in user (1 user -> many logs)

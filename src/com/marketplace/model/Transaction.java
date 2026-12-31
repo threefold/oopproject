@@ -15,6 +15,7 @@ public class Transaction implements Rewardable {
     private String txDate;     // stored as "yyyy-MM-dd HH:mm:ss" text from MySQL
     private int isDeleted;
     private String txTitle;    // item title joined from the items table (for display only)
+    private String buyerName;  // buyer name joined from the users table (for display only)
 
     // Default no-arg constructor (constructor overloading)
     public Transaction() {
@@ -134,6 +135,14 @@ public class Transaction implements Rewardable {
 
     public void setTxTitle(String txTitle) {
         this.txTitle = txTitle;
+    }
+
+    public String getBuyerName() {
+        return buyerName;
+    }
+
+    public void setBuyerName(String buyerName) {
+        this.buyerName = buyerName;
     }
 
     // Implemented from the Rewardable interface

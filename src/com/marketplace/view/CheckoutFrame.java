@@ -43,6 +43,10 @@ public class CheckoutFrame extends JFrame implements ActionListener {
     private JButton exportButton;    // PDF receipt (enabled after purchase)
     private Transaction lastTransaction; // saved purchase for the receipt
 
+    // Panels kept as fields so the success view can swap/remove them
+    private JPanel centerPanel;
+    private JPanel buttonPanel;
+
     private TransactionController transactionController;
 
     public CheckoutFrame(User buyer, MarketplaceItem item) {
@@ -73,7 +77,7 @@ public class CheckoutFrame extends JFrame implements ActionListener {
         add(infoPanel, BorderLayout.NORTH);
 
         // ---------- CENTER: redeem input + live calculation ----------
-        JPanel centerPanel = new JPanel(new GridLayout(4, 2, 5, 5));
+        centerPanel = new JPanel(new GridLayout(4, 2, 5, 5));
         centerPanel.add(new JLabel("Points to redeem:"));
         pointsField = new JTextField("0");
         pointsField.addActionListener(this); // Enter confirms the purchase
@@ -101,7 +105,7 @@ public class CheckoutFrame extends JFrame implements ActionListener {
         add(centerPanel, BorderLayout.CENTER);
 
         // ---------- BOTTOM: buttons ----------
-        JPanel buttonPanel = new JPanel(new FlowLayout());
+        buttonPanel = new JPanel(new FlowLayout());
         confirmButton = new JButton("Confirm Purchase");
         topUpButton = new JButton("Top Up Balance");
         exportButton = new JButton("Export PDF Receipt");
@@ -143,7 +147,10 @@ public class CheckoutFrame extends JFrame implements ActionListener {
             discountLabel.setText("Discount: RM" + String.format("%.2f", result[0]));
             finalPriceLabel.setText("Final Price: RM" + String.format("%.2f", result[1]));
         } catch (NumberFormatException ex) {
-            // Not a number yet: ignore silently, labels keep the last valid values
+            // Empty or half-typed input: treat as 0 points, no discount
+            discountLabel.setText("Discount: RM0.00");
+            finalPriceLabel.setText("Final Price: RM"
+                    + String.format("%.2f", item.getPrice()));
         } catch (InvalidInputException ex) {
             discountLabel.setText("Discount: -");
             finalPriceLabel.setText("Final Price: -");
@@ -202,9 +209,10 @@ public class CheckoutFrame extends JFrame implements ActionListener {
             balanceLabel.setText("Your Points Balance: " + buyer.getPointsBalance());
             walletLabel.setText("Your Money Balance: RM"
                     + String.format("%.2f", buyer.getBalance()));
-            confirmButton.setEnabled(false);        // prevent buying twice
-            topUpButton.setEnabled(false);          // no top-up needed after paying
-            exportButton.setEnabled(true);          // receipt can be exported now
+
+            // Swap the window to the success view: mini receipt + export only
+            showPurchaseSuccessView();
+
             earnLabel.setText("Points you will earn: " + transaction.getPointsEarned()
                     + " (earned!)");
         } catch (InsufficientPointsException ex) {
@@ -222,6 +230,53 @@ public class CheckoutFrame extends JFrame implements ActionListener {
             JOptionPane.showMessageDialog(this, ex.getMessage(),
                     "Database Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    // SUCCESS VIEW: after buying, replace the redeem form with a small
+    // on-screen receipt and keep only the Export PDF Receipt button.
+    private void showPurchaseSuccessView() {
+        // ---------- mini receipt (from the saved Transaction values) ----------
+        JPanel receiptPanel = new JPanel(new GridLayout(5, 1, 5, 5));
+        receiptPanel.setBorder(javax.swing.BorderFactory.createTitledBorder(
+                "PURCHASE SUCCESSFUL"));
+        receiptPanel.add(new JLabel("Original Price : RM"
+                + String.format("%.2f", lastTransaction.getOriginalPrice())));
+        receiptPanel.add(new JLabel("Points Redeemed: "
+                + lastTransaction.getPointsRedeemed()));
+        receiptPanel.add(new JLabel("Discount       : RM"
+                + String.format("%.2f", lastTransaction.getDiscountAmount())));
+        JLabel finalPriceLine = new JLabel("Final Price    : RM"
+                + String.format("%.2f", lastTransaction.getFinalPrice()));
+        finalPriceLine.setFont(finalPriceLine.getFont().deriveFont(java.awt.Font.BOLD));
+        receiptPanel.add(finalPriceLine);
+        JLabel earnedLine = new JLabel("Points Earned  : "
+                + lastTransaction.getPointsEarned());
+        earnedLine.setFont(earnedLine.getFont().deriveFont(java.awt.Font.BOLD));
+        receiptPanel.add(earnedLine);
+
+        // Wrap the receipt so it stays a neat box at the top, not stretched
+        JPanel receiptBox = new JPanel(new BorderLayout());
+        receiptBox.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 15, 10, 15));
+        receiptBox.add(receiptPanel, BorderLayout.NORTH);
+
+        // Hint telling the buyer where the official receipt comes from
+        JLabel hintLabel = new JLabel("You can export the official receipt here \u2193",
+                JLabel.CENTER);
+        receiptBox.add(hintLabel, BorderLayout.SOUTH);
+
+        // ---------- swap the center panel for the receipt ----------
+        remove(centerPanel);
+        add(receiptBox, BorderLayout.CENTER);
+
+        // ---------- keep only the Export button at the bottom (centered) ----------
+        buttonPanel.remove(confirmButton);
+        buttonPanel.remove(topUpButton);
+
+        exportButton.setEnabled(true); // receipt can be exported now
+
+        // Apply the new layout
+        revalidate();
+        repaint();
     }
 
     // EXPORT PDF button: writes receipt_<tx_id>.pdf using OpenPDF

@@ -25,9 +25,10 @@ controller).
   any amount more than RM1.00 (no upper limit)
 - **Rewards** — points earned per item category (polymorphic `calculateRewardPoints()`),
   full points history in `reward_logs`
-- **Profile** — update name/email/password, deactivate account (soft delete), top up points and balance
+- **Profile** — update name/email/password, deactivate account (soft delete), top up points and balance(only for buyers)
 - **PDF receipt** — exported per purchase via OpenPDF (`receipt_<tx_id>.pdf`)
-- **Sales report** - 
+- **Sales report** - salesreport_<seller_id>.pdf with header, ITEMS SOLD table, SALES SUMMARY
+- **History tab** - role-dependent (buyer = points+purchase history; seller = My Sales + export PDF + deleted listings + restore)
 
 ## Requirements
 

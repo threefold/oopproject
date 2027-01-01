@@ -80,10 +80,6 @@ public class TransactionController {
             throw new InvalidInputException("Only buyer accounts can purchase items.");
         }
 
-        // Validate: buyer cannot buy their own item
-        if (buyer.getUserId() == item.getSellerId()) {
-            throw new InvalidInputException("You cannot buy your own item.");
-        }
 
         // Re-check with the FRESH item row: the item may have been sold
         // from another checkout window since this one was opened

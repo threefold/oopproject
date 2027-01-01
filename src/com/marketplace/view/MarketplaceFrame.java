@@ -49,6 +49,7 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
     // ---------- My Listings tab components ----------
     private JTable myListingsTable;
     private DefaultTableModel myListingsTableModel;
+    private ArrayList<MarketplaceItem> myListingsItems; // keeps raw base reward_points for editing
     private JTextField titleField;
     private JComboBox<String> categoryFormCombo;
     private JComboBox<String> conditionCombo;
@@ -65,9 +66,10 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         this.itemController = new ItemController();
         this.transactionController = new TransactionController();
         this.authController = new AuthController();
+        this.myListingsItems = new ArrayList<MarketplaceItem>();
 
         setTitle("Pre-Loved Marketplace - Welcome " + user.getName());
-        setSize(750, 520);
+        setSize(800, 520);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -168,7 +170,7 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         priceField = new JTextField();
         formPanel.add(priceField);
 
-        formPanel.add(new JLabel("Reward Points (blank = RM1 = 1pt):"));
+        formPanel.add(new JLabel("Base Reward Points (blank = RM1 = 1pt):"));
         rewardPointsField = new JTextField();
         formPanel.add(rewardPointsField);
         panel.add(formPanel, BorderLayout.NORTH);
@@ -179,7 +181,8 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         rewardPointsField.addActionListener(this);
 
         // ---------- middle: my items table ----------
-        String[] columns = { "ID", "Title", "Category", "Condition", "Price (RM)", "Reward Points", "Status" };
+        String[] columns = { "ID", "Title", "Category", "Condition", "Price (RM)",
+                "Base Points", "Total Points", "Status" };
         myListingsTableModel = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -444,17 +447,21 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
             return;
         }
 
-        String title = (String) myListingsTableModel.getValueAt(selectedRow, 1);
-        String category = (String) myListingsTableModel.getValueAt(selectedRow, 2);
-        String condition = (String) myListingsTableModel.getValueAt(selectedRow, 3);
-        String price = (String) myListingsTableModel.getValueAt(selectedRow, 4);
-        Object rewardPoints = myListingsTableModel.getValueAt(selectedRow, 5);
+        int modelRow = myListingsTable.convertRowIndexToModel(selectedRow);
+        if (modelRow < 0 || modelRow >= myListingsItems.size()) {
+            return;
+        }
 
-        titleField.setText(title);
-        categoryFormCombo.setSelectedItem(category);
-        conditionCombo.setSelectedItem(condition);
-        priceField.setText(price);
-        rewardPointsField.setText(String.valueOf(rewardPoints));
+        // Read directly from the model object so rewardPointsField receives the
+        // raw seller-set base points (not calculateRewardPoints() with conditionBonus),
+        // preventing repeated +15/+10 bonus stacking on updates.
+        MarketplaceItem selectedItem = myListingsItems.get(modelRow);
+
+        titleField.setText(selectedItem.getTitle());
+        categoryFormCombo.setSelectedItem(selectedItem.getCategory());
+        conditionCombo.setSelectedItem(selectedItem.getItemCondition());
+        priceField.setText(String.format("%.2f", selectedItem.getPrice()));
+        rewardPointsField.setText(String.valueOf(selectedItem.getRewardPoints()));
     }
 
     // Clears the listing form
@@ -475,13 +482,13 @@ public class MarketplaceFrame extends JFrame implements ActionListener {
         }
         myListingsTableModel.setRowCount(0);
 
-        ArrayList<MarketplaceItem> itemList = itemController.getMyItems(loginUser.getUserId());
+        myListingsItems = itemController.getMyItems(loginUser.getUserId());
 
-        for (int i = 0; i < itemList.size(); i++) {
-            MarketplaceItem item = itemList.get(i);
+        for (int i = 0; i < myListingsItems.size(); i++) {
+            MarketplaceItem item = myListingsItems.get(i);
             Object[] row = { item.getItemId(), item.getTitle(), item.getCategory(),
                     item.getItemCondition(), String.format("%.2f", item.getPrice()),
-                    item.calculateRewardPoints(), item.getStatus() };
+                    item.getRewardPoints(), item.calculateRewardPoints(), item.getStatus() };
             myListingsTableModel.addRow(row);
         }
     }
